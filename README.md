@@ -2,7 +2,7 @@
 
 面向 **Qwen3.8-27B W8A8 和昇腾 910B4 TP4** 的推理框架。采用动态 INT8 权重和 BF16 KV，提供 OpenAI 风格的 Chat Completions 与文本补全接口。支持投机解码、前缀缓存、Top-K / Top-P / Temperature、采样惩罚、JSON Schema 约束、思考预算、图文输入和工具调用。
 
-[性能对比](#与-vllm-ascend-的性能对比) · [环境与依赖](#环境与依赖) · [安装与配置](docs/installation.md) · [架构](docs/architecture.md) · [API](docs/api.md) · [生成控制](docs/generation.md) · [推理解析](docs/reasoning.md) · [工具调用](docs/tool_calling.md) · [算子](operators/README.md) · [测试与性能](docs/performance.md) · [更新记录](CHANGELOG.md)
+[特性列表](#特性列表) · [性能对比](#与-vllm-ascend-的性能对比) · [环境与依赖](#环境与依赖) · [安装与配置](docs/installation.md) · [架构](docs/architecture.md) · [API](docs/api.md) · [生成控制](docs/generation.md) · [推理解析](docs/reasoning.md) · [工具调用](docs/tool_calling.md) · [算子](operators/README.md) · [测试与性能](docs/performance.md) · [更新记录](CHANGELOG.md)
 
 ## 快速开始
 
@@ -27,6 +27,56 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 ```
 
 需要停止当前实例时，在仓库根目录执行 `./stop.sh`。服务只监听回环地址。匿名请求默认不跨请求复用前缀。多租户部署请先阅读[隔离选项](docs/installation.md)。
+
+## 特性列表
+
+下表列出 QwenInfer 在 **910B4 单机四卡、Qwen3.8-27B W8A8** 配置下对 vLLM 常用特性的支持情况。
+
+![支持][yes] 支持（见右栏限制）　![暂不支持][no] 暂不支持
+
+| 类别 | 关键特性 | QwenInfer | 支持范围与限制 |
+|---|---|:---:|---|
+| [引擎](docs/architecture.md) | 连续批处理 | ![支持][yes] | 生成过程中可接纳新请求，最多 32 个活动槽 |
+| | 分块预填充 | ![支持][yes] | 长提示分块处理，预填充与解码交替调度 |
+| | 分页 KV 缓存 | ![支持][yes] | 每页 128 个 token，单请求上限 128K，并发总长受页池限制 |
+| | 自动前缀缓存（APC） | ![支持][yes] | 需启用单租户或租户密钥模式，匿名模式默认不跨请求复用 |
+| | 投机解码 | ![支持][yes] | MTP 与历史片段匹配，支持贪心和随机采样 |
+| | EAGLE、DFlash 投机解码 | ![暂不支持][no] | 草稿来源限定为模型自带的 MTP 和历史片段 |
+| | 解码图捕获与回放 | ![支持][yes] | 使用昇腾 ACL 图，`--eager` 可关闭图回放 |
+| | KV 缓存卸载 | ![暂不支持][no] | KV 页保存在 NPU 上，不支持卸载到 CPU 或外部存储 |
+| [部署](docs/installation.md) | 张量并行（TP） | ![支持][yes] | 固定单机 TP4，四张 910B4 协同推理 |
+| | 数据与流水线并行 | ![暂不支持][no] | 未内置数据并行（DP）或流水线并行（PP） |
+| | 预填充与解码分离 | ![暂不支持][no] | 两阶段在同一组设备上执行 |
+| | W8A8 量化推理 | ![支持][yes] | INT8 权重、动态 INT8 激活，KV 缓存使用 BF16 |
+| | FP8 KV 缓存 | ![暂不支持][no] | 当前配置没有 FP8 或 MXFP8 缓存选项 |
+| | LoRA 适配器 | ![暂不支持][no] | 不支持按请求加载或切换适配器 |
+| [生成](docs/generation.md) | 贪心与随机采样 | ![支持][yes] | `temperature`、`top_k`、`top_p`、`seed` |
+| | 出现惩罚与频率惩罚 | ![支持][yes] | `presence_penalty`、`frequency_penalty`，取值均为 −2 到 2 |
+| | 重复惩罚与词元偏置 | ![暂不支持][no] | `repetition_penalty`、`logit_bias` |
+| | 总输出上限 | ![支持][yes] | `max_completion_tokens` 优先于 `max_tokens`，思考和正文共用预算 |
+| | 停止字符串 | ![支持][yes] | `stop` 接受字符串或列表，不与 JSON 正文约束组合 |
+| | 指定停止 token ID | ![暂不支持][no] | 不接受 `stop_token_ids` |
+| | 单 token 对数概率 | ![支持][yes] | `logprobs` 仅限非流式且输出上限为 1，`top_logprobs` 可取 1–20 |
+| | 多 token 与提示词概率 | ![暂不支持][no] | 不返回逐步生成分数或 `prompt_logprobs` |
+| | 多候选采样与束搜索 | ![暂不支持][no] | 每个请求仅支持 `n=1` |
+| | JSON Schema 约束解码 | ![支持][yes] | `response_format` 或 `structured_outputs.json`，限 llguidance 子集 |
+| | 正则、选项与文法约束 | ![暂不支持][no] | 不提供独立的 `regex`、`choice` 或 `grammar` 模式 |
+| [交互](docs/reasoning.md) | 思考解析与显隐 | ![支持][yes] | `include_reasoning` 控制显隐，兼容 `reasoning` 和 `reasoning_content` |
+| | 思考预算与推理强度 | ![支持][yes] | `thinking_token_budget` 限制长度，`reasoning_effort` 调节强度 |
+| | [工具调用](docs/tool_calling.md) | ![支持][yes] | 支持 `tool_choice`、并行与多轮调用，同轮不能约束 JSON 正文 |
+| | [单图与多图输入](docs/api.md#直接调用) | ![支持][yes] | 支持图片数据 URI 和授权目录下的本地图片，不抓取远程图片 |
+| | 音频与视频输入 | ![暂不支持][no] | 当前多模态入口仅接收静态图片 |
+| [服务](docs/api.md) | 聊天与文本补全 | ![支持][yes] | Chat Completions 与 Completions 均支持 JSON、SSE 和用量统计 |
+| | 批量提示词请求 | ![暂不支持][no] | `/v1/completions` 每次接收一条文本或一维 token ID 列表 |
+| | Responses API | ![暂不支持][no] | 未提供 `/v1/responses` |
+| | 向量嵌入与重排 | ![暂不支持][no] | 未提供 `/v1/embeddings` 或 `/rerank` |
+| | 断连取消与慢客户端保护 | ![支持][yes] | 取消断开的请求，限制输出积压与写入等待时间 |
+| | 健康检查与运行指标 | ![支持][yes] | `/health`、`/live`、`/metrics` |
+
+特性选取参考 vLLM 的[功能矩阵](https://docs.vllm.ai/en/latest/features/#compatibility-matrix)、[在线服务](https://docs.vllm.ai/en/latest/serving/online_serving/)、[投机解码](https://docs.vllm.ai/en/latest/features/speculative_decoding/)和[结构化输出](https://docs.vllm.ai/en/latest/features/structured_outputs/)。[调度器](qweninfer/engine/scheduler.py)、[请求校验](qweninfer/api/protocol.py)和[服务路由](qweninfer/api/server.py)可用于核对本项目的支持范围。
+
+[yes]: docs/assets/supported.svg
+[no]: docs/assets/unsupported.svg
 
 ## 与 vLLM-Ascend 的性能对比
 
