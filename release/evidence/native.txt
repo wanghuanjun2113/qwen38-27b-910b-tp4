@@ -1,0 +1,31 @@
+t0 1798608493.954879530 s4_20261226_05_q38_mx_tp4_native_4 4,5,6,7 0-127 19094
+carry started
+carry rc=0
+{"case": "original", "input": 18433, "cached": 18432, "segments": [[18432, 1, 2, 0, 0, 0]], "ttft_ms": 52.268, "logits": "8b0e97586fbb1bcf", "tokens": 1, "steps": 1, "sample": [8]}
+boundary 18433 ok
+all 12 prefill boundaries OK
+unit started
+unit rc=0
+Ran 67 tests in 8.461s
+
+OK
+roundtrip started
+roundtrip rc=0
+{"case": "media", "input": 276, "cached": 0, "segments": [[0, 276, 0, 2, 256, 0]], "ttft_ms": 88.723, "logits": "29364e20565e426f", "tokens": 1, "steps": 1, "sample": [760]}
+{"prefix_cache_queries": 1327170, "prefix_cache_hits": 781696, "prompt_tokens": 1327170, "prefill_tokens": 545474, "generation_tokens": 1198, "prefix_saves": 75, "prefix_hit_requests": 66, "prefix_forks": 25, "prefix_evictions": 4, "history_queries": 632, "history_matches": 0, "replayed_positions": 1078, "replayed_rows": 632, "spec_decode_num_drafts": 632, "spec_decode_num_draft_tokens": 17192, "spec_decode_num_accepted_tokens": 446, "verified_positions": 1078, "issued_positions": 1072, "issued_draft_tokens": 442}
+roundtrip-check OK
+sequential started
+sequential rc=0
+serial 8191 145 144 53 5 17 760063c9ab6e7813
+serial 16436 145 144 61 5 17 ceae4f425d5ec416
+sequential-check OK
+mixed started
+mixed rc=0
+{"sample": "51, 52, 53, 54, 55"}
+{"sample": "200, 201, 202, 203"}
+{"sample": "600, 601, 602, 603"}
+sampling started
+sampling rc=0
+RESULT {"label": "spec", "width": 32, "batch": 1, "count": 72, "steps": 31, "sec": 0.551379, "tok_s": 128.77, "accepted": 43, "history": 0, "sha256": "1b4cce2c18fa382201dfa0fa63a3b674bf310fb35dd989199e2cdd887fb2df7e"}
+RESULT {"label": "spec", "width": 32, "batch": 1, "count": 72, "steps": 31, "sec": 0.489915, "tok_s": 144.92, "accepted": 43, "history": 0, "sha256": "1b4cce2c18fa382201dfa0fa63a3b674bf310fb35dd989199e2cdd887fb2df7e"}
+OK

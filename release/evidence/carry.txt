@@ -1,0 +1,105 @@
+rank 0 device 0.309s
+rank 2 device 0.492s
+rank 1 device 0.679s
+rank 3 device 0.869s
+rank 0 loaded in 9.456s
+rank 2 loaded in 9.287s
+rank 1 loaded in 9.111s
+rank 2 kernels 9.300s
+rank 1 kernels 9.141s
+rank 3 loaded in 9.105s
+rank 3 kernels 9.423s
+rank 0 kernels 10.086s
+persistent bytes per rank: linear=1207959552 conv=23592960 checkpoints=615942144 arena=2684354560
+rank 2 ready 12.721s
+rank 0 ready 12.721s
+rank 1 ready 12.721s
+rank 3 ready 12.721s
+ready a7c602e88ba1 probe [17, 478, 220, 17, 283, 220, 19, 248046, 17, 478, 220, 17, 17, 478, 220, 17]
+{"case": "no-cache", "input": 2049, "cached": 0, "segments": [[0, 2049, 0, 0, 0, 0]], "ttft_ms": 242.062, "logits": "3083e505c03ab35b", "tokens": 1, "steps": 1, "sample": [239]}
+{"case": "last-slot", "input": 2049, "cached": 0, "segments": [[0, 2049, 0, 1, 2048, 0]], "ttft_ms": 145.816, "logits": "3083e505c03ab35b", "tokens": 1, "steps": 1, "sample": [239]}
+{"case": "restore", "input": 2049, "cached": 2048, "segments": [[2048, 1, 1, 0, 0, 0]], "ttft_ms": 47.255, "logits": "3083e505c03ab35b", "tokens": 1, "steps": 1, "sample": [239]}
+{"case": "fork", "input": 2049, "cached": 2048, "segments": [[2048, 1, 1, 0, 0, 16]], "ttft_ms": 48.17, "logits": "ea67c96bf9496718", "tokens": 1, "steps": 1, "sample": [317]}
+{"case": "fork-off", "input": 2049, "cached": 0, "segments": [[0, 2049, 0, 0, 0, 0]], "ttft_ms": 140.316, "logits": "ea67c96bf9496718", "tokens": 1, "steps": 1, "sample": [317]}
+{"case": "original", "input": 2049, "cached": 2048, "segments": [[2048, 1, 1, 0, 0, 0]], "ttft_ms": 46.828, "logits": "3083e505c03ab35b", "tokens": 1, "steps": 1, "sample": [239]}
+boundary 2049 ok
+{"case": "no-cache", "input": 2111, "cached": 0, "segments": [[0, 2111, 0, 0, 0, 0]], "ttft_ms": 140.367, "logits": "576e49aa394c828f", "tokens": 1, "steps": 1, "sample": [287]}
+{"case": "last-slot", "input": 2111, "cached": 0, "segments": [[0, 2111, 0, 1, 2048, 0]], "ttft_ms": 148.055, "logits": "576e49aa394c828f", "tokens": 1, "steps": 1, "sample": [287]}
+{"case": "restore", "input": 2111, "cached": 2048, "segments": [[2048, 63, 1, 0, 0, 0]], "ttft_ms": 50.939, "logits": "576e49aa394c828f", "tokens": 1, "steps": 1, "sample": [287]}
+{"case": "fork", "input": 2111, "cached": 2048, "segments": [[2048, 63, 1, 0, 0, 16]], "ttft_ms": 51.333, "logits": "38612a64c7004dbf", "tokens": 1, "steps": 1, "sample": [287]}
+{"case": "fork-off", "input": 2111, "cached": 0, "segments": [[0, 2111, 0, 0, 0, 0]], "ttft_ms": 140.217, "logits": "38612a64c7004dbf", "tokens": 1, "steps": 1, "sample": [287]}
+{"case": "original", "input": 2111, "cached": 2048, "segments": [[2048, 63, 1, 0, 0, 0]], "ttft_ms": 50.264, "logits": "576e49aa394c828f", "tokens": 1, "steps": 1, "sample": [287]}
+boundary 2111 ok
+{"case": "no-cache", "input": 2175, "cached": 0, "segments": [[0, 2175, 0, 0, 0, 0]], "ttft_ms": 140.73, "logits": "4e3a8f2d46789864", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "last-slot", "input": 2175, "cached": 0, "segments": [[0, 2175, 0, 1, 2048, 0]], "ttft_ms": 148.058, "logits": "4e3a8f2d46789864", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "restore", "input": 2175, "cached": 2048, "segments": [[2048, 127, 1, 0, 0, 0]], "ttft_ms": 55.531, "logits": "4e3a8f2d46789864", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "fork", "input": 2175, "cached": 2048, "segments": [[2048, 127, 1, 0, 0, 16]], "ttft_ms": 51.275, "logits": "0c9583b98cd9d039", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "fork-off", "input": 2175, "cached": 0, "segments": [[0, 2175, 0, 0, 0, 0]], "ttft_ms": 140.902, "logits": "0c9583b98cd9d039", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "original", "input": 2175, "cached": 2048, "segments": [[2048, 127, 1, 0, 0, 0]], "ttft_ms": 51.187, "logits": "4e3a8f2d46789864", "tokens": 1, "steps": 1, "sample": [220]}
+boundary 2175 ok
+{"case": "no-cache", "input": 2176, "cached": 0, "segments": [[0, 2176, 0, 0, 0, 0]], "ttft_ms": 136.81, "logits": "85e01b21cf1ef498", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "last-slot", "input": 2176, "cached": 0, "segments": [[0, 2176, 0, 1, 2048, 0]], "ttft_ms": 147.291, "logits": "85e01b21cf1ef498", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "restore", "input": 2176, "cached": 2048, "segments": [[2048, 128, 1, 0, 0, 0]], "ttft_ms": 50.427, "logits": "85e01b21cf1ef498", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "fork", "input": 2176, "cached": 2048, "segments": [[2048, 128, 1, 0, 0, 16]], "ttft_ms": 50.422, "logits": "f4294dc70e8efe82", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "fork-off", "input": 2176, "cached": 0, "segments": [[0, 2176, 0, 0, 0, 0]], "ttft_ms": 135.295, "logits": "f4294dc70e8efe82", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "original", "input": 2176, "cached": 2048, "segments": [[2048, 128, 1, 0, 0, 0]], "ttft_ms": 50.244, "logits": "85e01b21cf1ef498", "tokens": 1, "steps": 1, "sample": [220]}
+boundary 2176 ok
+{"case": "no-cache", "input": 2303, "cached": 0, "segments": [[0, 2303, 0, 0, 0, 0]], "ttft_ms": 149.664, "logits": "b9e0c937416f0187", "tokens": 1, "steps": 1, "sample": [8]}
+{"case": "last-slot", "input": 2303, "cached": 0, "segments": [[0, 2303, 0, 1, 2176, 0]], "ttft_ms": 158.1, "logits": "b9e0c937416f0187", "tokens": 1, "steps": 1, "sample": [8]}
+{"case": "restore", "input": 2303, "cached": 2176, "segments": [[2176, 127, 1, 0, 0, 0]], "ttft_ms": 50.96, "logits": "b9e0c937416f0187", "tokens": 1, "steps": 1, "sample": [8]}
+{"case": "fork", "input": 2303, "cached": 2176, "segments": [[2176, 127, 1, 0, 0, 17]], "ttft_ms": 51.274, "logits": "9f290387c289acb3", "tokens": 1, "steps": 1, "sample": [8]}
+{"case": "fork-off", "input": 2303, "cached": 0, "segments": [[0, 2303, 0, 0, 0, 0]], "ttft_ms": 149.529, "logits": "9f290387c289acb3", "tokens": 1, "steps": 1, "sample": [8]}
+{"case": "original", "input": 2303, "cached": 2176, "segments": [[2176, 127, 1, 0, 0, 0]], "ttft_ms": 51.101, "logits": "b9e0c937416f0187", "tokens": 1, "steps": 1, "sample": [8]}
+boundary 2303 ok
+replacement rejected: bad plan ABI
+reject ABI56, load ABI57, restore ABI57: OK
+{"case": "no-cache", "input": 2493, "cached": 0, "segments": [[0, 2493, 0, 0, 0, 0]], "ttft_ms": 164.455, "logits": "81e2063beaa60c44", "tokens": 1, "steps": 1, "sample": [82]}
+{"case": "last-slot", "input": 2493, "cached": 0, "segments": [[0, 2493, 0, 1, 2432, 0]], "ttft_ms": 172.514, "logits": "81e2063beaa60c44", "tokens": 1, "steps": 1, "sample": [82]}
+{"case": "restore", "input": 2493, "cached": 2432, "segments": [[2432, 61, 1, 0, 0, 0]], "ttft_ms": 50.751, "logits": "81e2063beaa60c44", "tokens": 1, "steps": 1, "sample": [82]}
+{"case": "fork", "input": 2493, "cached": 2432, "segments": [[2432, 61, 1, 0, 0, 19]], "ttft_ms": 50.849, "logits": "d26ae9661bfc8097", "tokens": 1, "steps": 1, "sample": [82]}
+{"case": "fork-off", "input": 2493, "cached": 0, "segments": [[0, 2493, 0, 0, 0, 0]], "ttft_ms": 164.645, "logits": "d26ae9661bfc8097", "tokens": 1, "steps": 1, "sample": [82]}
+{"case": "original", "input": 2493, "cached": 2432, "segments": [[2432, 61, 1, 0, 0, 0]], "ttft_ms": 50.879, "logits": "81e2063beaa60c44", "tokens": 1, "steps": 1, "sample": [82]}
+boundary 2493 ok
+{"case": "no-cache", "input": 4095, "cached": 0, "segments": [[0, 4095, 0, 0, 0, 0]], "ttft_ms": 252.803, "logits": "b5352ca0aee9ec46", "tokens": 1, "steps": 1, "sample": [68]}
+{"case": "last-slot", "input": 4095, "cached": 0, "segments": [[0, 4095, 0, 1, 3968, 0]], "ttft_ms": 260.181, "logits": "b5352ca0aee9ec46", "tokens": 1, "steps": 1, "sample": [68]}
+{"case": "restore", "input": 4095, "cached": 3968, "segments": [[3968, 127, 1, 0, 0, 0]], "ttft_ms": 51.76, "logits": "b5352ca0aee9ec46", "tokens": 1, "steps": 1, "sample": [68]}
+{"case": "fork", "input": 4095, "cached": 3968, "segments": [[3968, 127, 1, 0, 0, 31]], "ttft_ms": 51.977, "logits": "ec2c5052d2a894f5", "tokens": 1, "steps": 1, "sample": [68]}
+{"case": "fork-off", "input": 4095, "cached": 0, "segments": [[0, 4095, 0, 0, 0, 0]], "ttft_ms": 252.24, "logits": "ec2c5052d2a894f5", "tokens": 1, "steps": 1, "sample": [68]}
+{"case": "original", "input": 4095, "cached": 3968, "segments": [[3968, 127, 1, 0, 0, 0]], "ttft_ms": 51.476, "logits": "b5352ca0aee9ec46", "tokens": 1, "steps": 1, "sample": [68]}
+boundary 4095 ok
+{"case": "no-cache", "input": 4097, "cached": 0, "segments": [[0, 4097, 0, 0, 0, 0]], "ttft_ms": 259.481, "logits": "669b306062ec0fa4", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "last-slot", "input": 4097, "cached": 0, "segments": [[0, 4097, 0, 1, 4096, 0]], "ttft_ms": 266.05, "logits": "669b306062ec0fa4", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "restore", "input": 4097, "cached": 4096, "segments": [[4096, 1, 1, 0, 0, 0]], "ttft_ms": 46.914, "logits": "669b306062ec0fa4", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "fork", "input": 4097, "cached": 4096, "segments": [[4096, 1, 1, 0, 0, 32]], "ttft_ms": 46.79, "logits": "c0dff89567dfbea9", "tokens": 1, "steps": 1, "sample": [254]}
+{"case": "fork-off", "input": 4097, "cached": 0, "segments": [[0, 4097, 0, 0, 0, 0]], "ttft_ms": 259.556, "logits": "c0dff89567dfbea9", "tokens": 1, "steps": 1, "sample": [254]}
+{"case": "original", "input": 4097, "cached": 4096, "segments": [[4096, 1, 1, 0, 0, 0]], "ttft_ms": 47.308, "logits": "669b306062ec0fa4", "tokens": 1, "steps": 1, "sample": [220]}
+boundary 4097 ok
+{"case": "no-cache", "input": 8193, "cached": 0, "segments": [[0, 8193, 0, 0, 0, 0]], "ttft_ms": 454.177, "logits": "8634d146986415ea", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "last-slot", "input": 8193, "cached": 0, "segments": [[0, 8193, 0, 1, 8192, 0]], "ttft_ms": 459.358, "logits": "8634d146986415ea", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "restore", "input": 8193, "cached": 8192, "segments": [[8192, 1, 1, 0, 0, 0]], "ttft_ms": 48.894, "logits": "8634d146986415ea", "tokens": 1, "steps": 1, "sample": [220]}
+{"case": "fork", "input": 8193, "cached": 8192, "segments": [[8192, 1, 1, 0, 0, 64]], "ttft_ms": 48.423, "logits": "c2e487c7ad0828c7", "tokens": 1, "steps": 1, "sample": [13]}
+{"case": "fork-off", "input": 8193, "cached": 0, "segments": [[0, 8193, 0, 0, 0, 0]], "ttft_ms": 452.57, "logits": "c2e487c7ad0828c7", "tokens": 1, "steps": 1, "sample": [13]}
+{"case": "original", "input": 8193, "cached": 8192, "segments": [[8192, 1, 1, 0, 0, 0]], "ttft_ms": 48.05, "logits": "8634d146986415ea", "tokens": 1, "steps": 1, "sample": [220]}
+boundary 8193 ok
+{"case": "no-cache", "input": 16385, "cached": 0, "segments": [[0, 16385, 0, 0, 0, 0]], "ttft_ms": 871.358, "logits": "4e965dd7674d2814", "tokens": 1, "steps": 1, "sample": [197]}
+{"case": "last-slot", "input": 16385, "cached": 0, "segments": [[0, 16385, 0, 1, 16384, 0]], "ttft_ms": 872.136, "logits": "4e965dd7674d2814", "tokens": 1, "steps": 1, "sample": [197]}
+{"case": "restore", "input": 16385, "cached": 16384, "segments": [[16384, 1, 1, 0, 0, 0]], "ttft_ms": 51.536, "logits": "4e965dd7674d2814", "tokens": 1, "steps": 1, "sample": [197]}
+{"case": "fork", "input": 16385, "cached": 16384, "segments": [[16384, 1, 1, 0, 0, 128]], "ttft_ms": 51.918, "logits": "8dedc4cb9047f425", "tokens": 1, "steps": 1, "sample": [8]}
+{"case": "fork-off", "input": 16385, "cached": 0, "segments": [[0, 16385, 0, 0, 0, 0]], "ttft_ms": 870.383, "logits": "8dedc4cb9047f425", "tokens": 1, "steps": 1, "sample": [8]}
+{"case": "original", "input": 16385, "cached": 16384, "segments": [[16384, 1, 1, 0, 0, 0]], "ttft_ms": 51.423, "logits": "4e965dd7674d2814", "tokens": 1, "steps": 1, "sample": [197]}
+boundary 16385 ok
+{"case": "no-cache", "input": 18432, "cached": 0, "segments": [[0, 18432, 0, 0, 0, 0]], "ttft_ms": 975.788, "logits": "53f94b5dfd89efb4", "tokens": 1, "steps": 1, "sample": [197]}
+{"case": "last-slot", "input": 18432, "cached": 0, "segments": [[0, 18432, 0, 1, 18304, 0]], "ttft_ms": 990.164, "logits": "53f94b5dfd89efb4", "tokens": 1, "steps": 1, "sample": [197]}
+{"case": "restore", "input": 18432, "cached": 18304, "segments": [[18304, 128, 1, 0, 0, 0]], "ttft_ms": 56.625, "logits": "53f94b5dfd89efb4", "tokens": 1, "steps": 1, "sample": [197]}
+{"case": "fork", "input": 18432, "cached": 18304, "segments": [[18304, 128, 1, 0, 0, 143]], "ttft_ms": 56.618, "logits": "f30d3dc32d91d54d", "tokens": 1, "steps": 1, "sample": [197]}
+{"case": "fork-off", "input": 18432, "cached": 0, "segments": [[0, 18432, 0, 0, 0, 0]], "ttft_ms": 971.196, "logits": "f30d3dc32d91d54d", "tokens": 1, "steps": 1, "sample": [197]}
+{"case": "original", "input": 18432, "cached": 18304, "segments": [[18304, 128, 1, 0, 0, 0]], "ttft_ms": 55.815, "logits": "53f94b5dfd89efb4", "tokens": 1, "steps": 1, "sample": [197]}
+boundary 18432 ok
+{"case": "no-cache", "input": 18433, "cached": 0, "segments": [[0, 16384, 0, 0, 0, 0], [16384, 2049, 0, 0, 0, 0]], "ttft_ms": 1016.384, "logits": "8b0e97586fbb1bcf", "tokens": 1, "steps": 1, "sample": [8]}
+{"case": "last-slot", "input": 18433, "cached": 0, "segments": [[0, 16384, 0, 1, 16384, 0], [16384, 2049, 0, 2, 2048, 0]], "ttft_ms": 1025.147, "logits": "8b0e97586fbb1bcf", "tokens": 1, "steps": 1, "sample": [8]}
+{"case": "restore", "input": 18433, "cached": 18432, "segments": [[18432, 1, 2, 0, 0, 0]], "ttft_ms": 51.895, "logits": "8b0e97586fbb1bcf", "tokens": 1, "steps": 1, "sample": [8]}
+{"case": "fork", "input": 18433, "cached": 18432, "segments": [[18432, 1, 2, 0, 0, 144]], "ttft_ms": 52.917, "logits": "e476c294b03d01ea", "tokens": 1, "steps": 1, "sample": [4059]}
+{"case": "fork-off", "input": 18433, "cached": 0, "segments": [[0, 16384, 0, 0, 0, 0], [16384, 2049, 0, 0, 0, 0]], "ttft_ms": 1015.139, "logits": "e476c294b03d01ea", "tokens": 1, "steps": 1, "sample": [4059]}
+{"case": "original", "input": 18433, "cached": 18432, "segments": [[18432, 1, 2, 0, 0, 0]], "ttft_ms": 52.268, "logits": "8b0e97586fbb1bcf", "tokens": 1, "steps": 1, "sample": [8]}
+boundary 18433 ok
+all 12 prefill boundaries OK

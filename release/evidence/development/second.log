@@ -1,0 +1,145 @@
+t0 1798607798.723800580 s4_20261226_05_q38_mx_tp4_native_4 4,5,6,7 0-127 19094
+rank 0 device 0.317s
+rank 1 device 0.320s
+rank 3 device 0.674s
+rank 2 device 0.680s
+rank 0 loaded in 9.408s
+rank 1 loaded in 9.260s
+rank 1 kernels 9.273s
+rank 3 loaded in 9.133s
+rank 3 kernels 9.146s
+rank 2 loaded in 9.349s
+rank 2 kernels 9.361s
+rank 0 kernels 10.701s
+persistent bytes per rank: linear=1207959552 conv=23592960 checkpoints=615942144 arena=2684354560
+rank 0 ready 12.706s
+rank 1 ready 12.706s
+rank 3 ready 12.706s
+rank 2 ready 12.706s
+ready 3ad86f381519 probe [17, 478, 220, 17, 283, 220, 19, 248046, 17, 478, 220, 17, 17, 478, 220, 17]
+{"leg": 0, "role": "A", "n": 2048, "ms": 283.32329999999996, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 0, "role": "A", "n": 2071, "ms": 150.91396, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 0, "role": "A", "n": 2176, "ms": 151.09618, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 0, "role": "A", "n": 2493, "ms": 176.50254999999999, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 0, "role": "A", "n": 4096, "ms": 262.26024, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 0, "role": "A", "n": 8192, "ms": 462.01912, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 0, "role": "A", "n": 2048, "ms": 152.90906999999999, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 0, "role": "A", "n": 2071, "ms": 149.96412999999998, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 1, "role": "B", "n": 2048, "ms": 150.04942, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 1, "role": "B", "n": 2071, "ms": 147.74401, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 1, "role": "B", "n": 2176, "ms": 148.58883, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 1, "role": "B", "n": 2493, "ms": 174.50423999999998, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 1, "role": "B", "n": 4096, "ms": 260.91292, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 1, "role": "B", "n": 8192, "ms": 453.82932999999997, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 1, "role": "B", "n": 2048, "ms": 150.42986, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 1, "role": "B", "n": 2071, "ms": 147.60917999999998, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 2, "role": "C", "n": 2048, "ms": 149.17435, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 2, "role": "C", "n": 2071, "ms": 146.2823, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 2, "role": "C", "n": 2176, "ms": 147.00212, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 2, "role": "C", "n": 2493, "ms": 172.97541999999999, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 2, "role": "C", "n": 4096, "ms": 258.6673, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 2, "role": "C", "n": 8192, "ms": 452.18885, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 2, "role": "C", "n": 2048, "ms": 148.29197, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 2, "role": "C", "n": 2071, "ms": 146.40737, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 3, "role": "A", "n": 2048, "ms": 151.93734, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 3, "role": "A", "n": 2071, "ms": 149.45859, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 3, "role": "A", "n": 2176, "ms": 150.22087, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 3, "role": "A", "n": 2493, "ms": 176.09132, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 3, "role": "A", "n": 4096, "ms": 261.72454999999997, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 3, "role": "A", "n": 8192, "ms": 456.13856, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 3, "role": "A", "n": 2048, "ms": 151.45495, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 3, "role": "A", "n": 2071, "ms": 149.45077999999998, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 4, "role": "B", "n": 2048, "ms": 149.77967999999998, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 4, "role": "B", "n": 2071, "ms": 147.93524, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 4, "role": "B", "n": 2176, "ms": 148.91459, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 4, "role": "B", "n": 2493, "ms": 174.5666, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 4, "role": "B", "n": 4096, "ms": 260.89754999999997, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 4, "role": "B", "n": 8192, "ms": 452.91665, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 4, "role": "B", "n": 2048, "ms": 149.73247999999998, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 4, "role": "B", "n": 2071, "ms": 147.87672999999998, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 5, "role": "C", "n": 2048, "ms": 148.1012, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 5, "role": "C", "n": 2071, "ms": 147.37825999999998, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 5, "role": "C", "n": 2176, "ms": 147.24684, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 5, "role": "C", "n": 2493, "ms": 172.83221, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 5, "role": "C", "n": 4096, "ms": 259.25389, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 5, "role": "C", "n": 8192, "ms": 453.00352999999996, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 5, "role": "C", "n": 2048, "ms": 148.61425, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 5, "role": "C", "n": 2071, "ms": 146.28484, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 6, "role": "C", "n": 2048, "ms": 148.03248, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 6, "role": "C", "n": 2071, "ms": 146.22884, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 6, "role": "C", "n": 2176, "ms": 147.10626, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 6, "role": "C", "n": 2493, "ms": 172.51224, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 6, "role": "C", "n": 4096, "ms": 259.05195, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 6, "role": "C", "n": 8192, "ms": 451.44431, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 6, "role": "C", "n": 2048, "ms": 147.85621999999998, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 6, "role": "C", "n": 2071, "ms": 146.24545, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 7, "role": "B", "n": 2048, "ms": 149.51354, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 7, "role": "B", "n": 2071, "ms": 147.68491, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 7, "role": "B", "n": 2176, "ms": 148.57958, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 7, "role": "B", "n": 2493, "ms": 174.1375, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 7, "role": "B", "n": 4096, "ms": 260.56417999999996, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 7, "role": "B", "n": 8192, "ms": 453.16573, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 7, "role": "B", "n": 2048, "ms": 149.86462, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 7, "role": "B", "n": 2071, "ms": 147.54076, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 8, "role": "A", "n": 2048, "ms": 152.22705, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 8, "role": "A", "n": 2071, "ms": 149.03345, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 8, "role": "A", "n": 2176, "ms": 149.88203, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 8, "role": "A", "n": 2493, "ms": 174.48397, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 8, "role": "A", "n": 4096, "ms": 261.31143, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 8, "role": "A", "n": 8192, "ms": 454.69379999999995, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 8, "role": "A", "n": 2048, "ms": 150.68355, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 8, "role": "A", "n": 2071, "ms": 149.22029999999998, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 9, "role": "C", "n": 2048, "ms": 147.22119999999998, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 9, "role": "C", "n": 2071, "ms": 146.24566, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 9, "role": "C", "n": 2176, "ms": 147.30349999999999, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 9, "role": "C", "n": 2493, "ms": 172.93252999999999, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 9, "role": "C", "n": 4096, "ms": 259.38565, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 9, "role": "C", "n": 8192, "ms": 451.6235, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 9, "role": "C", "n": 2048, "ms": 148.10988, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 9, "role": "C", "n": 2071, "ms": 146.20434, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 10, "role": "B", "n": 2048, "ms": 150.53835999999998, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 10, "role": "B", "n": 2071, "ms": 147.77669, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 10, "role": "B", "n": 2176, "ms": 148.78697, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 10, "role": "B", "n": 2493, "ms": 174.63859, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 10, "role": "B", "n": 4096, "ms": 260.56637, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 10, "role": "B", "n": 8192, "ms": 453.07556999999997, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 10, "role": "B", "n": 2048, "ms": 150.49591999999998, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 10, "role": "B", "n": 2071, "ms": 147.71294, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 11, "role": "A", "n": 2048, "ms": 151.60562, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 11, "role": "A", "n": 2071, "ms": 149.30678, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 11, "role": "A", "n": 2176, "ms": 152.18707999999998, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 11, "role": "A", "n": 2493, "ms": 176.19876, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 11, "role": "A", "n": 4096, "ms": 261.17023, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 11, "role": "A", "n": 8192, "ms": 454.95515, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 11, "role": "A", "n": 2048, "ms": 151.15122, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 11, "role": "A", "n": 2071, "ms": 149.10224, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 12, "role": "A", "n": 2048, "ms": 151.66749, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 12, "role": "A", "n": 2071, "ms": 148.83086, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 12, "role": "A", "n": 2176, "ms": 149.8593, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 12, "role": "A", "n": 2493, "ms": 175.34865, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 12, "role": "A", "n": 4096, "ms": 265.76111, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 12, "role": "A", "n": 8192, "ms": 455.27909999999997, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 12, "role": "A", "n": 2048, "ms": 150.84296, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 12, "role": "A", "n": 2071, "ms": 149.11230999999998, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 13, "role": "B", "n": 2048, "ms": 148.3603, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 13, "role": "B", "n": 2071, "ms": 147.98862, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 13, "role": "B", "n": 2176, "ms": 148.72436, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 13, "role": "B", "n": 2493, "ms": 173.98707, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 13, "role": "B", "n": 4096, "ms": 260.72778999999997, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 13, "role": "B", "n": 8192, "ms": 453.51061, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 13, "role": "B", "n": 2048, "ms": 150.37455, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 13, "role": "B", "n": 2071, "ms": 147.6628, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 14, "role": "C", "n": 2048, "ms": 147.87453, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 14, "role": "C", "n": 2071, "ms": 146.24727, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+{"leg": 14, "role": "C", "n": 2176, "ms": 147.05222999999998, "digest": [[198], "d864085f6667be1e789d9ca3df5329335a473e0ce2e44ed0d643d068d81c201f"]}
+{"leg": 14, "role": "C", "n": 2493, "ms": 172.04614999999998, "digest": [[62], "425ab749a9bf5bf410772747d0d36a5c409409bdb6a1723be2e8894de76ca432"]}
+{"leg": 14, "role": "C", "n": 4096, "ms": 258.99795, "digest": [[286], "dfa9e7885016110543c990851b04f674b0234becc4f5af19cbfaf9d955e82d34"]}
+{"leg": 14, "role": "C", "n": 8192, "ms": 452.22384999999997, "digest": [[8], "aa63c02a45fb725ff5d5c6064061c3de8b0bedfa54d39dd351a2e9c655a810eb"]}
+{"leg": 14, "role": "C", "n": 2048, "ms": 147.66178, "digest": [[286], "68c690c2d824bb622b02f670d57e360f92268c097ccb68d85587c535fb187039"]}
+{"leg": 14, "role": "C", "n": 2071, "ms": 148.67405, "digest": [[82], "30973f3fe7e775aa8504dff79e5f07a7b62068a8fbe7e50da2ccc89e4e4c8b51"]}
+summary 2048 [('A', 8, 151.446, 151.53), ('B', 8, 149.832, 149.822), ('C', 8, 147.934, 147.954)]
+summary 2071 [('A', 8, 149.189, 149.166), ('B', 8, 147.772, 147.745), ('C', 8, 146.689, 146.246)]
+summary 2176 [('A', 4, 150.537, 150.051), ('B', 4, 148.751, 148.756), ('C', 4, 147.177, 147.177)]
+summary 2493 [('A', 4, 175.531, 175.72), ('B', 4, 174.332, 174.352), ('C', 4, 172.581, 172.672)]
+summary 4096 [('A', 4, 262.492, 261.518), ('B', 4, 260.689, 260.647), ('C', 4, 259.172, 259.153)]
+summary 8192 [('A', 4, 455.267, 455.117), ('B', 4, 453.167, 453.121), ('C', 4, 452.074, 451.924)]

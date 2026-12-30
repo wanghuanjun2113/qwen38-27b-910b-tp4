@@ -1,0 +1,19 @@
+Test logs: /tmp/tmp.8HEcXhnzNx
+qwen38-910b4-tp4-17_guarded_state.tar.gz: OK
+.........................................updated 11507a0e2f5e 0.00021183956414461136
+.probe rejected, restored ac1b5c0961a7 0.00042517995461821556
+....................policy rollback 945a12953b80 PolicyError('scheduling policy returned an invalid step')
+....prepared 90 decode graphs in 0.020s
+.
+----------------------------------------------------------------------
+Ran 67 tests in 8.393s
+
+OK
+explicit reference comparisons 5760 OK
+Failed to obtain the console log level. The possible causes are as follows:
+1. Different containers share the same device;
+2. Failed to open the character device when interacting with the OS kernel;
+3. Failed to obtain the number of devices.
+native output guard: 11 checks passed
+negative OK (364)
+scheduler OK (36)

@@ -1,0 +1,16 @@
+{
+  "gsm8k": {
+    "pred": 64,
+    "correct": 64,
+    "out_tokens": 64,
+    "truncated": 64,
+    "resp_tail": 64
+  },
+  "mmlu_pro": {
+    "pred": 64,
+    "correct": 64,
+    "out_tokens": 64,
+    "truncated": 64,
+    "resp_tail": 64
+  }
+}

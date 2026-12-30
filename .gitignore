@@ -1,0 +1,27 @@
+# Local state and model artifacts
+/cache/
+/weights/
+/models/
+/state/
+/logs/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.npy
+*.npz
+*.o
+*.tmp
+.env
+.env.*
+*.pem
+*.key
+*tenant*keys*.json
+*tenants.json
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
