@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qweninfer"
+description = "Qwen3.8-27B W8A8 inference on Ascend 910B4 TP4"
+requires-python = ">=3.10"
+readme = "README.md"
+dynamic = ["version", "dependencies"]
+
+[project.scripts]
+qweninfer = "qweninfer.__main__:main"
+
+[project.optional-dependencies]
+examples = ["openai>=2"]
+packing = ["safetensors", "torch"]
+
+[tool.setuptools.dynamic]
+version = {file = "VERSION"}
+dependencies = {file = "requirements.txt"}
+
+[tool.setuptools.packages.find]
+include = ["qweninfer*"]

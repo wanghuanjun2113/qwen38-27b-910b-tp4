@@ -1,4 +1,0 @@
-# C18 Tool Calling 独立 L2 协议
-blind=true。仅对照 C17，不与 C13 混用。用户要求新增 OpenAI 工具调用的流式和非流式、选择、并行、多轮和投机，且原有性能与精度不退化。按 20002 物理4–7 CPU0–127，固定动态 INT8、BF16 KV、6849页、16帧、--single-tenant、同镜像同端口19094。各侧独立启动和释放。原公开 eval_spec.json、私有计划与 C17 相同，未修改评估器。C17 新测 A1 → 开发自测 → 冻结候选新测 B1。上一轮 C17 同条件原始公开 L2 测量仅作为同版本 A/A 波动参照，原 C13 对 C17 FAIL 保留，不能替换 A1。两侧 L2、45 秒短稳、非零温度四档与种子、并行和贪心控制。L2 按 run_eval.py --tier l2 --min-gain 0 与 judge_eval.py release，逐项性能比不低于 0.98，精度逐基准和私有两项均须达标，禁止用均值抵消。正式盲测只汇总结果。仅未决允许按规定事先冻结一次复核，不复测以择优。
-附加观察 role=observe, min_gain=null。基于 C17 已封存 obsB 公开 16384 c4、65536 c2、GPQA Diamond 与 MMMU 各16题，候选完整重复同配置，与 C17 对照原输入、用量和预测，记录达到上限。工具调用协议另用合成请求，验证结构、可重组性、强制和禁用选择、上下文往返、异常拒绝和投机。无 L3、最终留出和性能调优。
-缺失 tasks/TASK_STORAGE.md、doctor.py、handoff.py、run_side.py 与 observe_engine.py，采用 verifier/AGENTS.md 的本仓库 scripts/run_eval.py 参数、核验封存清单、独立只读挂载、设备和进程核验及冷启监测。无全自动签发与审计。按完成已定协议计时，完整日志和输入仅在远端保留。

@@ -1,3 +1,0 @@
-{"id": "H.start", "expected": "ready alive", "ok": true}
-{"id": "namespace.anonymous", "expected": "same salt and user must not cross trust boundaries", "ok": true, "hits": [0, 0, 0, 0, 0, 0, 0]}
-{"id": "H.end", "expected": "healthy and idle", "ok": true}

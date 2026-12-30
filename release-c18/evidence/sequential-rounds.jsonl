@@ -1,5 +1,0 @@
-{"case": 0, "stream": false, "lang": "en", "finish": "stop", "text": "STAR45X BOX37Y", "expected": "STAR45X BOX37Y", "ok": true}
-{"case": 1, "stream": true, "lang": "en", "finish": "stop", "text": "STAR46X BOX38Y", "expected": "STAR46X BOX38Y", "ok": true}
-{"case": 2, "stream": true, "lang": "zh", "finish": "stop", "text": "STAR47X BOX39Y", "expected": "STAR47X BOX39Y", "ok": true}
-{"case": 3, "stream": false, "lang": "zh", "finish": "stop", "text": "STAR48X BOX40Y", "expected": "STAR48X BOX40Y", "ok": true}
-{"summary": true, "ok": true, "cases": 4, "failed": [], "deltas": {"vllm:spec_decode_num_drafts_total": 0.0, "vllm:spec_decode_num_draft_tokens_total": 0.0, "vllm:spec_decode_num_accepted_tokens_total": 0.0, "engine:replayed_positions_total": 232.0}}

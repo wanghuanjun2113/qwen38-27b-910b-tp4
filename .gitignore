@@ -26,3 +26,13 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .DS_Store
+/dist/
+/build/
+*.run
+*.run.sha256
+*.tar.gz
+*.so
+*.whl
+*.egg-info/
+*.patch
+*.log

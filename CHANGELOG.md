@@ -1,0 +1,12 @@
+# 更新记录
+
+## 0.1.0
+
+- 将 C18 服务、原生运行时和算子迁移至单一源码树，历史版本由 Git 保存。
+- 新增根目录一键安装、启动、停止和算子安装包生成入口。应用、模型与编译产物分开管理。
+- 保留 C18 的服务行为和 ABI 57。详见[验证范围](docs/performance.md)。
+
+## 历史实现
+
+- [C18](https://github.com/wanghuanjun2113/qwen38-27b-910b-tp4/commit/20d1f03f52d6def08e6cc2cd1a65cafb2d38d8ab) 增加流式、并行与多轮工具调用。
+- [C17](https://github.com/wanghuanjun2113/qwen38-27b-910b-tp4/commit/baed235a6b2fc1423a26ad81e8e446ef05dcd351) 包含租户隔离、投机回放校验和独立算子交付工具。

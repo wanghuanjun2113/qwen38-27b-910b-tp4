@@ -1,4 +1,0 @@
-{"id": "H.start", "expected": "ready alive", "ok": true}
-{"id": "namespace.tenant", "expected": "same salt and user must not cross trust boundaries", "ok": true, "hits": [0, 0, 512, 0, 0, 512, 512]}
-{"id": "tenant_auth", "expected": "no or wrong credential and global reset denied", "ok": true, "observed": [-401, -401, 403]}
-{"id": "H.end", "expected": "healthy and idle", "ok": true}

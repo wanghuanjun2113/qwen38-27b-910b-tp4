@@ -1,8 +1,5 @@
-# Preserve the exact bytes covered by the C17 and C18 manifests.
-candidates/** -text
-release/** -text
-release-c18/** -text
-operators/** -text
-*.run binary
-*.so binary
-*.tar.gz binary
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.cpp text eol=lf
+*.hpp text eol=lf

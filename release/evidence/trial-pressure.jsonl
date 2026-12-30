@@ -1,5 +1,0 @@
-{"id": "H.start", "expected": "ready alive", "ok": true}
-{"id": "K.recheck.cancel", "expected": "8 bulk before extra, real stalls, lengths, usable, drain", "ok": true, "before_extra": 8, "at_injection": [8, 0, 1011, 1], "lengths": [2176, 2176, 2176, 2176, 2176, 2176, 2176], "short": "4", "active_after": 0.0, "final_usage": 0.0, "stalls": 1}
-{"id": "K.recheck.natural", "expected": "8 bulk before extra, real stalls, lengths, usable, drain", "ok": true, "before_extra": 8, "at_injection": [8, 0, 1009, 1], "lengths": [2176, 2176, 2176, 2176, 2176, 2176, 2176, 2176], "short": "4", "active_after": 0.0, "final_usage": 0.0, "stalls": 445}
-{"id": "K.only1025", "expected": "single request can fill pool, waiter resumes", "ok": true, "filled": true, "waiting": 1.0, "usage": {"prompt_tokens": 131040, "prompt_tokens_details": {"cached_tokens": 0}, "completion_tokens": 32, "total_tokens": 131072}, "answer": "76888\n\nuse", "second": "4", "drain": true}
-{"id": "H.end", "expected": "healthy and idle", "ok": true}
