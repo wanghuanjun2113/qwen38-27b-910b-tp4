@@ -1,0 +1,67 @@
+{
+  "speculative": {
+    "sdk": "3.72.0",
+    "width": 32,
+    "checks": 48,
+    "kinds": {
+      "stop": 10,
+      "tool_calls": 32,
+      "400": 6
+    },
+    "call_ids": 37,
+    "streaming": 24,
+    "mix": 8,
+    "multi_turn": 4,
+    "native_metrics": {
+      "vllm:invalid_tokens_total": 0.0,
+      "vllm:spec_decode_num_drafts_total": 186.0,
+      "vllm:spec_decode_num_draft_tokens_total": 1180.0,
+      "vllm:spec_decode_num_accepted_tokens_total": 899.0,
+      "engine:replayed_positions_total": 1085.0
+    }
+  },
+  "sequential": {
+    "sdk": "3.72.0",
+    "width": 1,
+    "checks": 48,
+    "kinds": {
+      "stop": 10,
+      "tool_calls": 32,
+      "400": 6
+    },
+    "call_ids": 37,
+    "streaming": 24,
+    "mix": 8,
+    "multi_turn": 4,
+    "native_metrics": {
+      "vllm:invalid_tokens_total": 0.0,
+      "vllm:spec_decode_num_drafts_total": 0.0,
+      "vllm:spec_decode_num_draft_tokens_total": 0.0,
+      "vllm:spec_decode_num_accepted_tokens_total": 0.0,
+      "engine:replayed_positions_total": 955.0
+    },
+    "agreement_with_speculative": 48
+  },
+  "installed": {
+    "sdk": "3.72.0",
+    "width": 32,
+    "checks": 48,
+    "kinds": {
+      "stop": 10,
+      "tool_calls": 32,
+      "400": 6
+    },
+    "call_ids": 37,
+    "streaming": 24,
+    "mix": 8,
+    "multi_turn": 4,
+    "native_metrics": {
+      "vllm:invalid_tokens_total": 0.0,
+      "vllm:spec_decode_num_drafts_total": 314.0,
+      "vllm:spec_decode_num_draft_tokens_total": 2148.0,
+      "vllm:spec_decode_num_accepted_tokens_total": 1405.0,
+      "engine:replayed_positions_total": 1719.0
+    },
+    "agreement_with_speculative": 48
+  }
+}

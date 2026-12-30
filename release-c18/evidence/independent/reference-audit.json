@@ -1,0 +1,28 @@
+{
+  "baseline": "c18_ref",
+  "candidate": "c18_accept",
+  "separate_reference": true,
+  "files_in_own_measurement_windows": true,
+  "same_protocol": true,
+  "complete": true,
+  "online_and_offline_identical": true,
+  "private_gate": {
+    "verdict": "FAIL",
+    "count": 2,
+    "passed": 1,
+    "failed": 1,
+    "items": [
+      {
+        "kind": "perf",
+        "status": "fail",
+        "reason_code": "REGRESSION"
+      },
+      {
+        "kind": "accuracy",
+        "status": "pass",
+        "reason_code": "OK"
+      }
+    ]
+  },
+  "verdict": "FAIL"
+}

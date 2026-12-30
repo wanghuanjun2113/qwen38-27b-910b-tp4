@@ -1,0 +1,36 @@
+demo 
+call_f1040998d2ac45c5a43da5a9 {"city": "Paris", "celsius": 12}
+call_5e5b47254b1942f093d605d8 {"city": "Tokyo", "celsius": 24}
+Here are the temperatures:
+
+- **Paris:** 12°C
+- **Tokyo:** 24°C
+
+**Tokyo** is the warmer city, by 12°C.
+demo --stream
+call_ca40f856b7074271a76b8d92 {"city": "Paris", "celsius": 12}
+call_f75e65a9c5d44c39b53e70c6 {"city": "Tokyo", "celsius": 24}
+Here are the temperatures:
+
+- **Paris:** 12°C
+- **Tokyo:** 24°C
+
+**Tokyo** is the warmer city, by 12°C.
+demo --serial
+call_16ba49f376af4b4cb7c454a1 {"city": "Paris", "celsius": 12}
+call_9beb8805984346f8acb433e7 {"city": "Tokyo", "celsius": 24}
+Here are the temperatures:
+
+- **Paris:** 12°C
+- **Tokyo:** 24°C
+
+**Tokyo** is the warmer city, by 12°C.
+demo --stream --serial
+call_6826d2b9f57a44d1a2607a5c {"city": "Paris", "celsius": 12}
+call_650c5dc6fe774a75af88fbc9 {"city": "Tokyo", "celsius": 24}
+Here are the temperatures:
+
+- **Paris:** 12°C
+- **Tokyo:** 24°C
+
+**Tokyo** is the warmer city, by 12°C.
