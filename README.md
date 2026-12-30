@@ -2,7 +2,7 @@
 
 面向 **Qwen3.8-27B W8A8 和昇腾 910B4 TP4** 的推理框架。采用动态 INT8 权重和 BF16 KV，提供 OpenAI 风格的 Chat Completions 与文本补全接口。支持投机解码、前缀缓存、Top-K / Top-P / Temperature、图文输入和工具调用。
 
-[性能对比](#与-vllm-ascend-的性能对比) · [环境与依赖](#环境与依赖) · [安装与配置](docs/installation.md) · [架构](docs/architecture.md) · [API](docs/api.md) · [工具调用](docs/tool_calling.md) · [算子](operators/README.md) · [测试与性能](docs/performance.md) · [更新记录](CHANGELOG.md)
+[性能对比](#与-vllm-ascend-的性能对比) · [环境与依赖](#环境与依赖) · [安装与配置](docs/installation.md) · [架构](docs/architecture.md) · [API](docs/api.md) · [推理解析](docs/reasoning.md) · [工具调用](docs/tool_calling.md) · [算子](operators/README.md) · [测试与性能](docs/performance.md) · [更新记录](CHANGELOG.md)
 
 ## 快速开始
 
@@ -65,6 +65,12 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 - **解读**　输入消息和实际 token 用量已对齐，两端生成文本存在差异。本表仅比较性能。基线为历史单轮，首批时延会影响均值，尤其是 2048 输入、并发 4 的场景。
 
 </details>
+
+## 推理内容与正文分离
+
+聊天请求顶层设置 `enable_reasoning_parser=true`，从 `reasoning` 或 `reasoning_content` 读取相同的思考内容，`content` 只返回正文。设置 `include_reasoning=false` 隐藏思考。两个开关均省略时保留旧版响应。支持流式增量、投机解码和多轮工具调用。模型是否生成思考仍由 `chat_template_kwargs.enable_thinking` 控制。
+
+[请求参数与示例](docs/reasoning.md) · [Python 客户端](examples/reasoning.py)
 
 ## 环境与依赖
 

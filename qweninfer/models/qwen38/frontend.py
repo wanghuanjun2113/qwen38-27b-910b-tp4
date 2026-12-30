@@ -27,7 +27,7 @@ class Frontend:
             messages = body["messages"]
             if not isinstance(messages, list) or not messages:
                 raise ValueError("messages must be a nonempty list")
-            for message in messages:
+            for index, message in enumerate(messages):
                 if not isinstance(message, dict):
                     raise ValueError("invalid message")
                 if message.get("role") not in (
@@ -38,6 +38,27 @@ class Frontend:
                     "developer",
                 ):
                     raise ValueError("invalid message role")
+                if "reasoning" in message or "reasoning_content" in message:
+                    if message["role"] != "assistant":
+                        raise ValueError(
+                            "reasoning fields require an assistant message"
+                        )
+                    primary, alias = (
+                        message.get("reasoning"),
+                        message.get("reasoning_content"),
+                    )
+                    if any(
+                        x is not None and not isinstance(x, str)
+                        for x in (primary, alias)
+                    ):
+                        raise ValueError("assistant reasoning must be a string or null")
+                    if primary is not None:
+                        if alias is not None and primary != alias:
+                            raise ValueError("conflicting assistant reasoning fields")
+                        if alias is None:
+                            if messages is body["messages"]:
+                                messages = messages.copy()
+                            messages[index] = dict(message, reasoning_content=primary)
                 content = message.get("content")
                 if not isinstance(content, (str, list)) and not (
                     message["role"] == "assistant" and message.get("tool_calls")

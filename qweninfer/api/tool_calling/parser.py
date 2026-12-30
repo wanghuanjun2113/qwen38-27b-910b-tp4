@@ -3,12 +3,12 @@
 import json
 import uuid
 
+from ..reasoning import FUNC, OPEN, ReasoningParser
 from .request import json_load, parse_tools
 
-OPEN, CLOSE = "<tool_call>", "</tool_call>"
-FUNC, END_FUNC = "<function=", "</function>"
+CLOSE = "</tool_call>"
+END_FUNC = "</function>"
 PARAM, END_PARAM = "<parameter=", "</parameter>"
-THINK, END_THINK = "<think>", "</think>"
 
 
 def prepare(front, body):
@@ -92,18 +92,13 @@ def value_for(schema, raw):
         return raw
 
 
-class ToolParser:
+class ToolParser(ReasoningParser):
     """Emit a header on recognition, JSON fields as they close, and a checked end."""
 
-    def __init__(self, policy, decoder=None):
-        self.decoder = decoder
-        self.text = []
-        self.code = None
-        self.has_text = False
+    def __init__(self, policy, decoder=None, *, include=None):
+        super().__init__(decoder, policy.thinking, include, tools=True)
         self.quoted = self.escaped = False
         self.policy = policy
-        self.state = "thinking" if policy.thinking else "text"
-        self.buf = ""
         self.calls = []
         self.prefix = policy.prefix
         self.tail = []
@@ -220,71 +215,11 @@ class ToolParser:
             self.buf = self.buf[pos:]
         return None
 
-    def _text(self, finish):
-        # Track fenced and inline Markdown across token boundaries. Its
-        # examples and the contents of a thinking block cannot invoke tools.
-        i = 0
-        while i < len(self.buf):
-            c = self.buf[i]
-            if self.state != "thinking" and c in ("`", "~"):
-                j = i + 1
-                while j < len(self.buf) and self.buf[j] == c:
-                    j += 1
-                if j == len(self.buf) and not finish:
-                    break
-                if self.code is not None:
-                    ch, length = self.code
-                    if ch == c and (j - i == length or j - i >= length >= 3):
-                        self.code = None
-                elif c == "`" or j - i >= 3:
-                    self.code = (c, j - i)
-                i = j
-                continue
-            if c != "<" or self.code:
-                i += 1
-                continue
-            tags = (END_THINK,) if self.state == "thinking" else (OPEN, THINK)
-            tag = next((t for t in tags if self.buf.startswith(t, i)), None)
-            if tag is None:
-                if not finish and any(
-                    len(self.buf) - i < len(t) and t.startswith(self.buf[i:])
-                    for t in tags
-                ):
-                    break
-                i += 1
-                continue
-            text = self.buf[:i]
-            rest = self.buf[i + len(tag) :]
-            if tag == OPEN:
-                # A literal tag in explanatory prose is not a function header.
-                head = rest.lstrip()
-                if self.has_text or text.strip():
-                    if not finish and (not head or FUNC.startswith(head)):
-                        break
-                    if not head.startswith((FUNC, "{")):
-                        i += len(tag)
-                        continue
-                self.state = "function"
-            else:
-                self.state = "text" if tag == END_THINK else "thinking"
-                text += tag
-            self.buf = rest
-            return text
-        text, self.buf = self.buf[:i], self.buf[i:]
-        if text.strip():
-            self.has_text = True
-        return text
-
     def _parse(self, finish):
+        yield from self._leading(finish)
+        if self.state in ("text", "thinking"):
+            return
         while self.buf:
-            if self.state in ("text", "thinking"):
-                old = self.state
-                value = self._text(finish)
-                if value:
-                    yield {"content": value}
-                if self.state == old:
-                    return
-                continue
             if self.state == "value":
                 raw = self._until(END_PARAM)
                 if raw is None:

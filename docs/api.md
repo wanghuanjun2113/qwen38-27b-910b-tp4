@@ -71,6 +71,8 @@ curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
 | cache_salt | 可选，1–256 字符的非空字符串。仅在启用共享模式、同租户、同 user 且同盐时复用 |
 | logprobs / top_logprobs | 仅非流式、输出上限为 1。返回过滤和温度缩放前的原始模型对数概率。启用 logprobs 后默认返回 1 个，top_logprobs 可取 1–20，见 Frontend.probabilities |
 | skip_special_tokens | 默认 true，影响输出解码 |
+| enable_reasoning_parser | 聊天请求顶层布尔值。开启后，正文留在 content，思考增量同时提供 reasoning 和 reasoning_content |
+| include_reasoning | 设为 false 时优先隐藏思考，禁止同时请求 logprobs。单独传入会开启解析，详见[选项组合](reasoning.md) |
 | tools | function 与文本 custom，最多 128 个。详见[工具协议](tool_calling.md) |
 
 这是 OpenAI 风格接口子集。未知顶层字段、路由不匹配、批量 prompt、惩罚、logit_bias、stop_token_ids、response_format 等返回 400。chat_template_kwargs 仅接受 enable_thinking、preserve_thinking、add_vision_id 和 reasoning_effort。超额请求返回 429，非流式队列超时返回 504，已经开始的流通过错误事件结束。服务未内置 TLS。

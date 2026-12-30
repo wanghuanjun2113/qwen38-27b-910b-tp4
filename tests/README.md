@@ -15,8 +15,11 @@ bash tests/run_tests.sh --extended
 ```bash
 python3 tests/integration/live.py 19094 --vision
 python3 tests/integration/live_tools.py --width 32
+python3 tests/integration/reasoning_live.py --width 32
 python3 tests/integration/rounds.py
 ```
+
+[思考通道回归](integration/reasoning_live.py) 以 OpenAI SDK 核对分离、隐藏、显式禁用、长度截断、混合批次及工具调用。启动逐词服务后改用 `--width 1` 记录配置。扩展离线测试还包含[已验证片段切分与异常标签检查](integration/reasoning_edges.py)及 [Markdown 代码边界](integration/reasoning_markdown.py)。验证脚本仅记录模型思考内容的长度与摘要。
 
 ## 独立设备对照
 

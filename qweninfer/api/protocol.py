@@ -8,7 +8,7 @@ from qweninfer.engine.scheduler import CONTEXT, TOKEN_COUNT, Sampling
 
 FIELDS = frozenset(
     "model user messages prompt tools tool_choice parallel_tool_calls "
-    "chat_template_kwargs add_generation_prompt "
+    "chat_template_kwargs add_generation_prompt enable_reasoning_parser include_reasoning "
     "max_tokens max_completion_tokens temperature top_k topK top_p topP seed n "
     "stream stream_options stop ignore_eos cache_salt logprobs top_logprobs "
     "skip_special_tokens".split()
@@ -52,7 +52,14 @@ def validate(body, path, model):
         raise ValueError("input does not match endpoint")
     if not chat and any(
         k in body
-        for k in ("tools", "tool_choice", "parallel_tool_calls", "chat_template_kwargs")
+        for k in (
+            "tools",
+            "tool_choice",
+            "parallel_tool_calls",
+            "chat_template_kwargs",
+            "enable_reasoning_parser",
+            "include_reasoning",
+        )
     ):
         raise ValueError("chat parameters require messages")
     if "user" in body and (not isinstance(body["user"], str) or not body["user"]):
@@ -63,11 +70,15 @@ def validate(body, path, model):
         "stream",
         "ignore_eos",
         "skip_special_tokens",
+        "enable_reasoning_parser",
+        "include_reasoning",
         "logprobs",
         "add_generation_prompt",
     ):
         if name in body and type(body[name]) is not bool:
             raise ValueError(name + " must be boolean")
+    if body.get("include_reasoning") is False and body.get("logprobs"):
+        raise ValueError("logprobs may reveal a hidden reasoning token")
     options = body.get("stream_options", {})
     if (
         not isinstance(options, dict)

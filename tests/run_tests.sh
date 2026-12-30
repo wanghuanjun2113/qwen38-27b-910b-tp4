@@ -31,6 +31,9 @@ fi
 "$python" -Bu tests/integration/isolation.py
 "$python" -Bu tests/integration/adversarial.py --extended > "$OUT/adversarial.jsonl"
 tail -1 "$OUT/adversarial.jsonl"
+"$python" -Bu tests/integration/reasoning_edges.py > "$OUT/reasoning_edges.jsonl"
+tail -1 "$OUT/reasoning_edges.jsonl"
+"$python" -Bu tests/integration/reasoning_markdown.py
 for suite in negative scheduler; do
     "$python" -Bu "tests/integration/regression/$suite.py" > "$OUT/$suite.jsonl"
 done

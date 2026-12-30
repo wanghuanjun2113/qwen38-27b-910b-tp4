@@ -22,6 +22,7 @@ from qweninfer.engine.scheduler import (
 from qweninfer.models.qwen38.frontend import Frontend
 
 from .protocol import ByteTokens, TextStream, check_ids, tenant_keys, validate
+from .reasoning import ReasoningParser, aliases, reasoning_mode
 
 MODEL = "qwen3.6"
 
@@ -294,7 +295,18 @@ class Service:
             decoder = TextStream(
                 self.table, body.get("skip_special_tokens", True), stop
             )
-            parser = ToolParser(policy, decoder) if policy else None
+            include = reasoning_mode(body)
+            if policy:
+                parser = ToolParser(policy, decoder, include=include)
+            elif include is not None:
+                # Qwen normally supplies <think> in the prompt, so the first
+                # generated token can already be part of the reasoning block.
+                thinking = body.get("add_generation_prompt", True) and body.get(
+                    "chat_template_kwargs", {}
+                ).get("enable_thinking", True)
+                parser = ReasoningParser(decoder, thinking, include)
+            else:
+                parser = None
             stopper = parser or (decoder if stop else None)
             r = Request(
                 ids,
@@ -331,6 +343,7 @@ class Service:
             else "text_completion",
         )
         fragments, count = [], 0
+        reasoning = [] if include and not stream else None
         response = None
         timeout = asyncio.get_running_loop().call_later(
             self.queue_timeout, self.expire, r
@@ -397,7 +410,11 @@ class Service:
                         if finish:
                             await response.write(tool_delta(base, {}, finish))
                     else:
-                        fragments.extend(e["content"] for e in events if "content" in e)
+                        for event in events:
+                            if "content" in event:
+                                fragments.append(event["content"])
+                            elif reasoning is not None and "reasoning" in event:
+                                reasoning.append(event["reasoning"])
                 elif stream and (text or finish):
                     choice = dict(index=0, finish_reason=finish)
                     if chat:
@@ -427,6 +444,8 @@ class Service:
             if chat:
                 content = "".join(fragments)
                 choice["message"] = dict(role="assistant", content=content)
+                if reasoning:
+                    choice["message"].update(aliases("".join(reasoning)))
                 if finish == "tool_calls":
                     choice["message"].update(
                         content=content if content.strip() else None,
