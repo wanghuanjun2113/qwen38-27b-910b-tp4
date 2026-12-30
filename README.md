@@ -2,11 +2,11 @@
 
 面向 **Qwen3.8-27B W8A8 和昇腾 910B4 TP4** 的推理框架。采用动态 INT8 权重和 BF16 KV，提供 OpenAI 风格的 Chat Completions 与文本补全接口。支持投机解码、前缀缓存、Top-K / Top-P / Temperature、图文输入和工具调用。
 
-[安装与配置](docs/installation.md) · [架构](docs/architecture.md) · [API](docs/api.md) · [工具调用](docs/tool_calling.md) · [算子](operators/README.md) · [测试与性能](docs/performance.md) · [更新记录](CHANGELOG.md)
+[环境与依赖](#环境与依赖) · [安装与配置](docs/installation.md) · [架构](docs/architecture.md) · [API](docs/api.md) · [工具调用](docs/tool_calling.md) · [算子](operators/README.md) · [测试与性能](docs/performance.md) · [更新记录](CHANGELOG.md)
 
 ## 快速开始
 
-准备 Linux ARM64 宿主机、4 张可用的 910B4、驱动、Docker 和匹配的 ModelSlim 动态 INT8 权重。使用完整 Git 克隆，默认从已校验的 ABI 57 产物安装，不需要本机安装 CANN 编译器。
+确认[环境与依赖](#环境与依赖)后，使用完整 Git 克隆。默认安装会读取已校验的 ABI 57 预编译产物。
 
 ```bash
 git clone https://github.com/wanghuanjun2113/qwen38-27b-910b-tp4.git
@@ -27,6 +27,78 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 ```
 
 需要停止当前实例时，在仓库根目录执行 `./stop.sh`。服务只监听回环地址。匿名请求默认不跨请求复用前缀。多租户部署请先阅读[隔离选项](docs/installation.md)。
+
+## 环境与依赖
+
+**固定运行环境为 Linux ARM64、4 张 Ascend 910B4、CANN `9.3.0.P253` 和 QwenInfer 原生 ABI `57`。** `./install.sh` 使用镜像内的 CANN 与 Python 依赖。宿主机按下表准备驱动、Docker、命令行工具和模型文件即可。
+
+### 宿主机
+
+下表记录 20002 上通过验证的组合，便于新服务器复现。驱动、固件、操作系统和 Docker 的实测版本不代表最低支持版本。
+
+| 项目 | 20002 实测或部署要求 |
+|---|---|
+| 硬件 | `aarch64`，4 张 `Ascend910B4` 做 TP4。[原生执行器](csrc/runtime/core.cpp)要求容器内恰好可见 4 张该型号的卡 |
+| 驱动与固件 | Ascend Driver `26.1.1`，设备 Firmware `9.0.0.9.220`。启动时从宿主机挂载驱动、DCMI 和设备节点 |
+| 操作系统与容器 | openEuler `24.03 LTS-SP3`，Docker Engine `18.09.0`，当前用户需有 Docker 操作权限 |
+| 命令行工具 | Python `3.10+`（实测 `3.11.6`）、Git `2.43.0`、Bash `5.2.15`，以及 `npu-smi`、`ss`、`flock`、`realpath`、`sha256sum`、`diff` |
+| 权重与存储 | `Qwen3.8-27B-W8A8`，ModelSlim 动态 INT8、BF16 KV。首次切片每套另预留约 40 GB 支持 `O_DIRECT` 的本地盘空间。[切片脚本](scripts/prepare_weights.sh)会核对配置、权重索引、分词器和聊天模板 |
+
+### Docker 镜像与原生库
+
+镜像标签为 `quay.io/ascend/vllm-ascend:v0.35.0rc1`。[docker/IMAGE](docker/IMAGE) 按以下摘要拉取，[启动脚本](docker/common.sh)还会核对平台和镜像 ID。请使用该摘要，避免同名标签更新后引入差异。
+
+```text
+quay.io/ascend/vllm-ascend@sha256:5e043eb84ab423dfaec5deb437bd3fa9d254a7278c2f466250f36fab60a3358f
+```
+
+| 组件 | 镜像内版本 | 用途 |
+|---|---|---|
+| 基础系统 | Ubuntu `22.04.5 LTS`，glibc `2.35`，Python `3.12.13` | ARM64 服务、切片和构建环境 |
+| CANN Toolkit、Ascend-cann-910b-ops | **`9.3.0.P253`**，内部版本 `V100R001C13SPC001B200` | [算子安装器](operators/build/installer.py)校验 `/usr/local/Ascend/cann` 指向 `/usr/local/Ascend/cann-9.3.0.P253` |
+| CANN Runtime、HCCL | 版本头文件均为 `9.3.0` | 设备执行与卡间通信。核对补丁号请查看下方安装信息 |
+| FLA NPU | `flash-linear-attention-npu-a2==26.11.0.dev20261210+f7a61ae` | 线性注意力依赖的 `libcust_opapi.so` 与自定义 OPP |
+| PyTorch | `torch==2.13.0+cpu` | 权重切片和图像缩放使用的 ATen CPU 库 |
+| 镜像内其他框架包 | `vllm-ascend==0.35.0rc1`、`vllm==0.35.0+empty`、`torch-npu==2.13.0.post1+dev20261216` | 记录镜像组成。QwenInfer 自行调度推理，启动入口为 `python3 -m qweninfer`，无需启动 vLLM 服务 |
+
+### Python、客户端与源码编译
+
+[requirements.txt](requirements.txt) 和 [pyproject.toml](pyproject.toml) 声明 Python 依赖范围。以下为固定镜像中的实测版本。仅使用预编译包部署时，无需单独准备 CATLASS 或编译工具链。
+
+| 使用场景 | 实测版本或要求 |
+|---|---|
+| HTTP、模板与分词 | `aiohttp 3.14.5`、`Jinja2 3.1.6`、`tokenizers 0.23.3` |
+| 数值与图像 | `numpy 2.3.5`、`Pillow 13.0.0` |
+| 工具参数校验 | `jsonschema 4.26.0`、`referencing 0.37.0` |
+| 权重核验 | `safetensors 0.8.0`，用于 [check_derived.py](qweninfer/weights/check_derived.py) |
+| 示例客户端 | OpenAI Python SDK `3.72.0`，项目可选依赖为 `openai>=2`。直接用 curl 调用无需 SDK |
+| [原生框架编译](scripts/build.sh) | G++ `11.4.0`，运行时使用 C++17，图像缩放模块使用 C++20 |
+| [算子源码编译](operators/README.md) | Bisheng（Clang `15.0.5`）、`triton 3.6.0`、`triton-ascend 3.6.0+dev20261215`。额外设置 `CATLASS_ROOT` 指向 CATLASS 提交 `4de8fe570a` 对应的源码目录，[编译脚本](operators/build/kernels.sh)校验头文件树摘要 |
+
+<details>
+<summary>在新服务器上核对驱动、固件、CANN 补丁号及 Python 包</summary>
+
+从仓库根目录执行。将 `4` 替换为实际物理卡号。`./install.sh --check` 会准备固定镜像并在临时目录检查算子与动态库，不启动推理服务。预检容器不映射 NPU，在 20002 上会出现 `Failed to obtain the console log level` 提示。请同时检查预检的退出码和最终结果。
+
+```bash
+npu-smi info -t board -i 4 | grep -E 'Software Version|Firmware Version'
+./install.sh --check
+docker run --rm -i --network none --entrypoint /bin/bash "$(cat docker/IMAGE)" <<'CHECK'
+set -eu
+cd /usr/local/Ascend/cann/aarch64-linux
+grep -hE '^(package_name|version|innerversion)=' ascend_{toolkit,ops}_install.info
+python3 -V
+python3 - <<'PY'
+from importlib.metadata import version
+for name in ("vllm-ascend", "vllm", "torch", "torch-npu", "flash-linear-attention-npu-a2",
+             "triton", "triton-ascend", "aiohttp", "Jinja2", "tokenizers", "numpy", "Pillow",
+             "jsonschema", "referencing", "safetensors", "openai"):
+    print(f"{name}=={version(name)}")
+PY
+CHECK
+```
+
+</details>
 
 ## 一键生成算子安装包
 
