@@ -1,0 +1,25 @@
+权重父目录 /home/models，容器内同路径可见
+复用已有分片
+启动 C17，API http://127.0.0.1:19094，模型别名 qwen3.6，KV 页 6849
+8d3c3e3c652132edd60aacd90f0f7241c8bbe2cc210c85f9dc8af6cd365d76e6  build/core.so
+a7c602e88ba11bc179495862c2fd76b6ae5e8c860268488a47e5e37f780709a1  build/plan.so
+rank 0 device 0.326s
+rank 3 device 0.502s
+rank 1 device 0.691s
+rank 2 device 0.692s
+rank 0 loaded in 9.409s
+rank 3 loaded in 9.258s
+rank 1 loaded in 9.082s
+rank 3 kernels 9.271s
+rank 1 kernels 9.101s
+rank 2 loaded in 9.302s
+rank 2 kernels 9.572s
+rank 0 kernels 10.638s
+persistent bytes per rank: linear=1207959552 conv=23592960 checkpoints=615942144 arena=2684354560
+rank 3 ready 12.640s
+rank 0 ready 12.640s
+rank 1 ready 12.640s
+rank 2 ready 12.640s
+prepared 90 decode graphs in 10.284s
+ready a7c602e88ba1 probe [17, 478, 220, 17, 283, 220, 19, 248046, 17, 478, 220, 17, 17, 478, 220, 17]
+NPU KV cache size: 876,672 tokens; PID 1 ready at 25.778s

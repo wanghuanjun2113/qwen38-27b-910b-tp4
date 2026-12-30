@@ -1,5 +1,6 @@
 # Local state and model artifacts
 /cache/
+/out/
 /weights/
 /models/
 /state/

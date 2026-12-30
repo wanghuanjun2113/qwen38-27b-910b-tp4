@@ -1,5 +1,7 @@
-# Preserve the exact bytes covered by the two C17 manifests.
+# Preserve the exact bytes covered by the C17 manifests.
 candidates/** -text
 release/** -text
+operators/** -text
+*.run binary
 *.so binary
 *.tar.gz binary

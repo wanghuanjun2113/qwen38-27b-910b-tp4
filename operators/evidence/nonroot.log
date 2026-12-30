@@ -1,0 +1,14 @@
+qwen38-c17-ops-910b4-aarch64.run  1795864 bytes  807bec010287ac2cdcf4accd8743a778d2826ff6625365a28ed88446a228678f
+Qwen3.8 C17 / ABI 57 / Linux aarch64 / Ascend910B4 / CANN 9.3.0.P253
+38 Triton entries / 90 AOT objects / 12 native entries / 11 shared libraries
+Payload OK
+ARM64 rebuild byte identical
+Qwen3.8 C17 / ABI 57 / Linux aarch64 / Ascend910B4 / CANN 9.3.0.P253
+38 Triton entries / 90 AOT objects / 12 native entries / 11 shared libraries
+Installed /tmp/c17/ops
+Installed /tmp/c17/app
+Qwen3.8 C17 / ABI 57 / Linux aarch64 / Ascend910B4 / CANN 9.3.0.P253
+38 Triton entries / 90 AOT objects / 12 native entries / 11 shared libraries
+Verified /tmp/c17/ops
+Verified /tmp/c17/app
+unprivileged C17 app matches release
