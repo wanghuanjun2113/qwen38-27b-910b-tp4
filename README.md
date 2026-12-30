@@ -1,12 +1,12 @@
 # QwenInfer
 
-面向 **Qwen3.8-27B W8A8 和昇腾 910B4 TP4** 的推理框架。采用动态 INT8 权重和 BF16 KV，提供 OpenAI 风格的 Chat Completions 与文本补全接口。支持投机解码、前缀缓存、Top-K / Top-P / Temperature、图文输入和工具调用。
+面向 **Qwen3.8-27B W8A8 和昇腾 910B4 TP4** 的推理框架。采用动态 INT8 权重和 BF16 KV，提供 OpenAI 风格的 Chat Completions 与文本补全接口。支持投机解码、前缀缓存、Top-K / Top-P / Temperature、采样惩罚、JSON Schema 约束、思考预算、图文输入和工具调用。
 
-[性能对比](#与-vllm-ascend-的性能对比) · [环境与依赖](#环境与依赖) · [安装与配置](docs/installation.md) · [架构](docs/architecture.md) · [API](docs/api.md) · [推理解析](docs/reasoning.md) · [工具调用](docs/tool_calling.md) · [算子](operators/README.md) · [测试与性能](docs/performance.md) · [更新记录](CHANGELOG.md)
+[性能对比](#与-vllm-ascend-的性能对比) · [环境与依赖](#环境与依赖) · [安装与配置](docs/installation.md) · [架构](docs/architecture.md) · [API](docs/api.md) · [生成控制](docs/generation.md) · [推理解析](docs/reasoning.md) · [工具调用](docs/tool_calling.md) · [算子](operators/README.md) · [测试与性能](docs/performance.md) · [更新记录](CHANGELOG.md)
 
 ## 快速开始
 
-确认[环境与依赖](#环境与依赖)后，使用完整 Git 克隆。默认安装会读取已校验的 ABI 57 预编译产物。
+确认[环境与依赖](#环境与依赖)后，使用完整 Git 克隆。默认安装复用已校验的 ABI 57 算子和图像库，在固定镜像中编译当前源码的 `core.so` 与 `plan.so`。升级请使用新的 `QWENINFER_HOME`，旧版运行库缺少约束采样入口。
 
 ```bash
 git clone https://github.com/wanghuanjun2113/qwen38-27b-910b-tp4.git
@@ -66,9 +66,15 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 
 </details>
 
+## 生成控制
+
+`presence_penalty` 和 `frequency_penalty` 的取值为 −2 至 2，默认关闭。通过 `response_format` 或 `structured_outputs.json` 传入 JSON Schema，服务在每步选词前限制可用 token。聊天请求还可分别指定总上限 `max_completion_tokens`、思考上限 `thinking_token_budget` 和强度 `reasoning_effort`。
+
+[参数、组合限制与 curl 示例](docs/generation.md) · [OpenAI SDK 与 Pydantic 示例](examples/controls.py) · [断连和慢客户端保护](docs/api.md#断连与慢客户端)
+
 ## 推理内容与正文分离
 
-聊天请求顶层设置 `enable_reasoning_parser=true`，从 `reasoning` 或 `reasoning_content` 读取相同的思考内容，`content` 只返回正文。设置 `include_reasoning=false` 隐藏思考。两个开关均省略时保留旧版响应。支持流式增量、投机解码和多轮工具调用。模型是否生成思考仍由 `chat_template_kwargs.enable_thinking` 控制。
+聊天请求顶层设置 `enable_reasoning_parser=true`，从 `reasoning` 或 `reasoning_content` 读取相同的思考内容，`content` 只返回正文。设置 `include_reasoning=false` 隐藏思考。普通聊天未设置新的生成控制项时保留旧版响应。支持流式增量、投机解码和多轮工具调用。模型是否生成思考仍由 `chat_template_kwargs.enable_thinking` 控制。
 
 [请求参数与示例](docs/reasoning.md) · [Python 客户端](examples/reasoning.py)
 
@@ -107,13 +113,13 @@ quay.io/ascend/vllm-ascend@sha256:5e043eb84ab423dfaec5deb437bd3fa9d254a7278c2f46
 
 ### Python、客户端与源码编译
 
-[requirements.txt](requirements.txt) 和 [pyproject.toml](pyproject.toml) 声明 Python 依赖范围。以下为固定镜像中的实测版本。仅使用预编译包部署时，无需单独准备 CATLASS 或编译工具链。
+[requirements.txt](requirements.txt) 和 [pyproject.toml](pyproject.toml) 声明 Python 依赖范围。以下为固定镜像中的实测版本。默认安装使用固定镜像内的 G++ 编译主机运行库，无需单独准备 CATLASS。
 
 | 使用场景 | 实测版本或要求 |
 |---|---|
 | HTTP、模板与分词 | `aiohttp 3.14.5`、`Jinja2 3.1.6`、`tokenizers 0.23.3` |
 | 数值与图像 | `numpy 2.3.5`、`Pillow 13.0.0` |
-| 工具参数校验 | `jsonschema 4.26.0`、`referencing 0.37.0` |
+| JSON 约束和校验 | `llguidance 1.7.6`、`jsonschema 4.26.0`、`referencing 0.37.0` |
 | 权重核验 | `safetensors 0.8.0`，用于 [check_derived.py](qweninfer/weights/check_derived.py) |
 | 示例客户端 | OpenAI Python SDK `3.72.0`，项目可选依赖为 `openai>=2`。直接用 curl 调用无需 SDK |
 | [原生框架编译](scripts/build.sh) | G++ `11.4.0`，运行时使用 C++17，图像缩放模块使用 C++20 |
@@ -136,7 +142,7 @@ python3 - <<'PY'
 from importlib.metadata import version
 for name in ("vllm-ascend", "vllm", "torch", "torch-npu", "flash-linear-attention-npu-a2",
              "triton", "triton-ascend", "aiohttp", "Jinja2", "tokenizers", "numpy", "Pillow",
-             "jsonschema", "referencing", "safetensors", "openai"):
+             "llguidance", "jsonschema", "referencing", "safetensors", "openai"):
     print(f"{name}=={version(name)}")
 PY
 CHECK
@@ -162,10 +168,10 @@ bash dist/qweninfer-ops-910b4-aarch64.run --list
 | [csrc/](csrc/) | C++ 常驻执行器、模型前向计划、采样和图像缩放 |
 | [operators/](operators/) | Triton、Ascend C、CATLASS 源码及一键编译与打包 |
 | [configs/](configs/) · [docker/](docker/) · [scripts/](scripts/) | 默认参数、固定镜像、安装和运行管理 |
-| [examples/](examples/) | 聊天、流式输出、采样、图片与工具调用 |
+| [examples/](examples/) | 聊天、流式输出、采样、结构化输出、图片与工具调用 |
 | [tests/](tests/) · [benchmarks/](benchmarks/) | 单元、集成、精度、算子验证和服务测速 |
 | [docs/](docs/) | 使用、架构、开发与验证说明 |
 
 ## 验证状态
 
-工程基于 C18，保留 ABI 57。历史 C18 的独立 L2 私有性能项未通过。工程化版本已完成[七档公开性能复测](#与-vllm-ascend-的性能对比)，未重跑私有性能或全量精度验收。代码来源和第三方声明见 [NOTICE](NOTICE.md) 与[算子许可](operators/LICENSES/)。
+工程基于 C18，保留 ABI 57。历史 C18 的独立 L2 私有性能项未通过。本文的[七档公开性能复测](#与-vllm-ascend-的性能对比)记录历史工程化版本。新增生成控制的正确性与资源回收检查见[测试入口](tests/README.md)。代码来源和第三方声明见 [NOTICE](NOTICE.md) 与[算子许可](operators/LICENSES/)。

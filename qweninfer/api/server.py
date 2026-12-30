@@ -10,6 +10,7 @@ from jinja2 import TemplateError
 
 from qweninfer.api.tool_calling.parser import ToolParser
 from qweninfer.api.tool_calling.parser import prepare as prepare_tools
+from qweninfer.engine.controls import Controls
 from qweninfer.engine.runtime import Runtime
 from qweninfer.engine.scheduler import (
     CONTEXT,
@@ -21,8 +22,17 @@ from qweninfer.engine.scheduler import (
 )
 from qweninfer.models.qwen38.frontend import Frontend
 
-from .protocol import ByteTokens, TextStream, check_ids, tenant_keys, validate
+from .protocol import (
+    ByteTokens,
+    TextStream,
+    chat_options,
+    check_ids,
+    tenant_keys,
+    validate,
+)
 from .reasoning import ReasoningParser, aliases, reasoning_mode
+from .structured import Compiler, StructuredStream, response_schema
+from .transport import ClientIO, terminate
 
 MODEL = "qwen3.6"
 
@@ -50,6 +60,7 @@ class Service:
     def __init__(self, args, runtime, frontend, *, keys=None):
         self.args, self.native, self.front = args, runtime, frontend
         self.table = ByteTokens(frontend.tokens)
+        self.compiler = Compiler(frontend.tokens)
         self.keys = (
             tenant_keys(getattr(args, "tenant_keys", None)) if keys is None else keys
         )
@@ -59,9 +70,13 @@ class Service:
         self.max_inflight = getattr(args, "max_inflight", 64)
         self.queue_timeout = getattr(args, "queue_timeout", 60.0)
         self.health_timeout = getattr(args, "health_timeout", 10.0)
+        self.write_timeout = getattr(args, "write_timeout", 15.0)
+        self.pending_chunks = getattr(args, "max_pending_chunks", 64)
         self.inflight = self.rejected = self.expired = 0
+        self.disconnects = self.slow = self.io_timeouts = 0
+        self.preparing = asyncio.Semaphore(8)
         self.failed = False
-        self.driver = self.busy_since = None
+        self.driver = self.busy_since = self.native_job = None
         self.queue = Queue(
             args.pages,
             args.width,
@@ -88,12 +103,24 @@ class Service:
         q = self.queue
         for r in (*q.active.values(), *q.pending, *self.held):
             if not r.cancelled:
-                r.replies.put_nowait(([], "error", None, None))
+                terminate(r, "error")
         q.pending.clear()
         self.held.clear()
-        for r in tuple(q.active.values()):
-            q.release(r)
-        q.prefix.clear()
+        self.wake.set()
+        # A thread in prepare()/execute() still borrows the slots, page table
+        # and masks. Notify clients now, release those objects at the fence.
+        if self.native_job is not None and not self.native_job.done():
+            self.native_job.add_done_callback(self.release_failed)
+        else:
+            self.release_failed()
+
+    def release_failed(self, work=None):
+        if work is not None and not work.cancelled():
+            work.exception()
+        self.native_job = None
+        for r in tuple(self.queue.active.values()):
+            self.queue.release(r)
+        self.queue.prefix.clear()
 
     async def drive(self):
         self.driver = asyncio.current_task()
@@ -102,6 +129,19 @@ class Service:
         finally:
             # Wake every stream before aiohttp stops listening.
             self.fail()
+
+    def deliver(self, step, ids, logits):
+        # Do not retain the last client and its grammar in the idle driver frame.
+        for r, tokens, reason in self.queue.commit(step, ids):
+            text = r.stopper.text if r.stopper and reason != "error" else None
+            try:
+                r.replies.put_nowait((tokens, reason, logits, text))
+            except asyncio.QueueFull:
+                self.slow += 1
+                r.cancelled = True
+                if r.slot >= 0:
+                    self.queue.release(r)
+                terminate(r, "slow")
 
     async def _drive(self):
         while not self.failed:
@@ -123,14 +163,16 @@ class Service:
                     prior = max(r.done for r in step.rows)
                     before = self.queue.counters["generation_tokens"]
                 self.busy_since = time.monotonic()
-                ids, logits = await asyncio.to_thread(self.native.run, step)
+                self.native_job = asyncio.get_running_loop().run_in_executor(
+                    None, self.native.run, step
+                )
+                ids, logits = await asyncio.shield(self.native_job)
+                self.native_job = None
                 self.busy_since = None
                 if self.failed:
                     return
                 self.steps += 1
-                for r, tokens, reason in self.queue.commit(step, ids):
-                    text = r.stopper.text if r.stopper else None
-                    r.replies.put_nowait((tokens, reason, logits, text))
+                self.deliver(step, ids, logits)
                 if self.trace:
                     us = (time.monotonic_ns() - start) // 1000
                     emitted = self.queue.counters["generation_tokens"] - before
@@ -147,6 +189,7 @@ class Service:
                         f"{active},{waiting},{prior},{emitted},{start},{us}",
                         flush=True,
                     )
+                ids = logits = None
                 continue
             if self.updating:
                 start = time.monotonic()
@@ -242,7 +285,10 @@ class Service:
             text=self.queue.metrics()
             + sizes
             + f"engine:inflight {self.inflight}\nengine:admission_rejected_total {self.rejected}\n"
-            f"engine:queue_expired_total {self.expired}\nengine:held {len(self.held)}\n",
+            f"engine:queue_expired_total {self.expired}\nengine:held {len(self.held)}\n"
+            f"engine:client_disconnects_total {self.disconnects}\n"
+            f"engine:slow_clients_total {self.slow}\n"
+            f"engine:io_timeouts_total {self.io_timeouts}\n",
             content_type="text/plain",
         )
 
@@ -258,7 +304,7 @@ class Service:
     def expire(self, r):
         if self.remove_waiter(r):
             self.expired += 1
-            r.replies.put_nowait(([], "timeout", None, None))
+            terminate(r, "timeout")
 
     async def generate(self, req):
         tenant = self.keys.get(req.headers.get("Authorization", ""))
@@ -269,18 +315,91 @@ class Service:
         if self.inflight >= self.max_inflight:
             self.rejected += 1
             return failure(429, "request capacity exceeded", "rate_limit_error")
+        io = ClientIO(req, self.write_timeout)
         self.inflight += 1
         try:
-            return await self.request(req, tenant)
+            result = await self.request(req, tenant, io)
+            if not result.prepared:
+                await io.send(result.prepare(req))
+            await io.send(result.write_eof())
+            return result
+        except (ConnectionError, asyncio.CancelledError):
+            if io.timed_out:
+                self.io_timeouts += 1
+            elif not self.failed:
+                self.disconnects += 1
+            raise
         finally:
+            io.close()
             self.inflight -= 1
 
-    async def request(self, req, tenant):
+    def prepare(self, body):
+        schema = response_schema(body)
+        if (
+            schema is not None
+            and "messages" in body
+            and body.get("thinking_token_budget") in (None, -1)
+        ):
+            options = {"enable_thinking": False, **body.get("chat_template_kwargs", {})}
+            body = dict(body, chat_template_kwargs=options)
+        ids, media, policy = prepare_tools(self.front, body)
+        compiled = None
+        if schema is not None:
+            if (
+                policy
+                or body.get("stop")
+                or body.get("ignore_eos")
+                or not body.get("skip_special_tokens", True)
+                or body.get("logprobs")
+            ):
+                raise ValueError(
+                    "JSON constraints conflict with tools, stop, ignore_eos, visible special tokens or logprobs"
+                )
+            compiled = self.compiler.prepare(schema)
+        thinking = (
+            policy.thinking
+            if policy
+            else (
+                "messages" in body
+                and body.get("add_generation_prompt", True)
+                and body.get("chat_template_kwargs", {}).get("enable_thinking", True)
+            )
+        )
+        return ids, media, policy, compiled, thinking
+
+    async def bounded_work(self, fn, *args):
+        # A cancelled handler cannot stop a running tokenizer/compiler thread.
+        # Keep its permit until the actual job ends, including after disconnect.
+        await self.preparing.acquire()
         try:
-            body = await req.json()
+            work = asyncio.get_running_loop().run_in_executor(None, fn, *args)
+        except BaseException:
+            self.preparing.release()
+            raise
+
+        def done(future):
+            self.preparing.release()
+            if not future.cancelled():
+                future.exception()
+
+        work.add_done_callback(done)
+        return await asyncio.shield(work)
+
+    async def request(self, req, tenant, io):
+        try:
+            try:
+                body = await asyncio.wait_for(req.json(), timeout=self.queue_timeout)
+            except asyncio.TimeoutError:
+                self.io_timeouts += 1
+                timeout_response = failure(
+                    408, "request body deadline exceeded", "request_timeout"
+                )
+                timeout_response.force_close()
+                return timeout_response
             stop, lp, sampling = validate(body, req.path, MODEL)
-            ids, media, policy = await asyncio.to_thread(
-                prepare_tools, self.front, body
+            body = chat_options(body)
+            ids, media, policy, compiled, thinking = await self.bounded_work(
+                self.prepare, body
             )
             if req.path == "/tokenize":
                 check_ids(ids)
@@ -288,26 +407,49 @@ class Service:
                     dict(tokens=ids, count=len(ids), max_model_len=CONTEXT)
                 )
             stream = body.get("stream", False)
-            limit = body.get(
-                "max_completion_tokens",
-                body.get("max_tokens", min(1024, CONTEXT - len(ids))),
-            )
+            limit = body.get("max_completion_tokens")
+            if limit is None:
+                limit = body.get("max_tokens", min(1024, CONTEXT - len(ids)))
             decoder = TextStream(
                 self.table, body.get("skip_special_tokens", True), stop
             )
             include = reasoning_mode(body)
-            if policy:
+            budget = body.get("thinking_token_budget")
+            if budget == -1:
+                budget = None
+            chat = "messages" in body
+            if (
+                (budget is not None or body.get("reasoning_effort") is not None)
+                and "enable_reasoning_parser" not in body
+                and include is None
+            ):
+                include = True
+            structured = None
+            if compiled:
+                # Keep content a single JSON value, even with legacy parsing disabled.
+                include = (
+                    chat
+                    and include is not False
+                    and body.get("enable_reasoning_parser", True)
+                )
+                structured = StructuredStream(
+                    compiled, decoder, chat, include, thinking
+                )
+                parser = structured if chat else None
+            elif policy:
                 parser = ToolParser(policy, decoder, include=include)
             elif include is not None:
-                # Qwen normally supplies <think> in the prompt, so the first
-                # generated token can already be part of the reasoning block.
-                thinking = body.get("add_generation_prompt", True) and body.get(
-                    "chat_template_kwargs", {}
-                ).get("enable_thinking", True)
                 parser = ReasoningParser(decoder, thinking, include)
             else:
                 parser = None
-            stopper = parser or (decoder if stop else None)
+            stopper = parser or structured or (decoder if stop else None)
+            presence, frequency = (
+                body.get("presence_penalty", 0),
+                body.get("frequency_penalty", 0),
+            )
+            control = None
+            if presence or frequency or budget is not None or structured:
+                control = Controls(presence, frequency, budget, thinking, structured)
             r = Request(
                 ids,
                 limit,
@@ -315,6 +457,7 @@ class Service:
                 lp,
                 media,
                 sampling=sampling,
+                control=control,
                 cache_salt=body.get("cache_salt"),
                 namespace=(tenant, body.get("user")) if self.single or tenant else None,
                 stopper=stopper,
@@ -326,13 +469,13 @@ class Service:
             AttributeError,
             OSError,
             OverflowError,
+            RecursionError,
             TemplateError,
         ) as exc:
             return failure(400, str(exc), "invalid_request_error")
         if self.unavailable():
             return failure(503, "inference unavailable", "service_unavailable")
-        r.replies = asyncio.Queue()
-        chat = "messages" in body
+        r.replies = asyncio.Queue(maxsize=self.pending_chunks)
         name = ("chatcmpl-" if chat else "cmpl-") + uuid.uuid4().hex
         base = dict(
             id=name,
@@ -349,33 +492,46 @@ class Service:
             self.queue_timeout, self.expire, r
         )
         try:
+
+            async def write(data):
+                await io.send(response.write(data))
+
             (self.held if self.updating else self.queue.pending).append(r)
             self.wake.set()
             if stream:
+                io.streaming()
                 response = web.StreamResponse(
                     headers={
                         "Content-Type": "text/event-stream",
                         "Cache-Control": "no-cache",
                     }
                 )
-                await response.prepare(req)
+                await io.send(response.prepare(req))
                 if parser:
-                    await response.write(tool_delta(base, {"role": "assistant"}))
+                    await write(tool_delta(base, {"role": "assistant"}))
             while True:
                 tokens, finish, logits, text = await r.replies.get()
-                if finish in ("error", "timeout"):
-                    expired = finish == "timeout"
+                if structured and finish in ("stop", "length") and structured.complete:
+                    # The slot is already released. Final schema validation must
+                    # not hold the batch or emit a successful terminal event early.
+                    if not await self.bounded_work(structured.valid):
+                        self.queue.counters["output_errors"] += 1
+                        finish = "error"
+                if finish in ("error", "timeout", "slow"):
+                    status, kind, message = {
+                        "error": (500, "model_error", "inference failed"),
+                        "timeout": (504, "queue_timeout", "queue deadline exceeded"),
+                        "slow": (504, "slow_client", "response backlog exceeded"),
+                    }[finish]
                     fault = {
                         "error": {
-                            "message": "queue deadline exceeded"
-                            if expired
-                            else "inference failed",
-                            "type": "queue_timeout" if expired else "model_error",
+                            "message": message,
+                            "type": kind,
                         }
                     }
                     if not stream:
-                        return web.json_response(fault, status=504 if expired else 500)
-                    await response.write(
+                        return web.json_response(fault, status=status)
+                    await write(
                         stream_data(
                             {
                                 **base,
@@ -390,7 +546,7 @@ class Service:
                             }
                         )
                     )
-                    await response.write(b"data: [DONE]\n\n")
+                    await write(b"data: [DONE]\n\n")
                     return response
                 count += len(tokens)
                 if text is None:
@@ -400,15 +556,15 @@ class Service:
                         fault = dict(message=text, type="invalid_tool_call")
                         if not stream:
                             return web.json_response({"error": fault}, status=502)
-                        await response.write(tool_delta(base, {}, "error", error=fault))
-                        await response.write(b"data: [DONE]\n\n")
+                        await write(tool_delta(base, {}, "error", error=fault))
+                        await write(b"data: [DONE]\n\n")
                         return response
                     events = text
                     if stream:
                         for delta in events:
-                            await response.write(tool_delta(base, delta))
+                            await write(tool_delta(base, delta))
                         if finish:
-                            await response.write(tool_delta(base, {}, finish))
+                            await write(tool_delta(base, {}, finish))
                     else:
                         for event in events:
                             if "content" in event:
@@ -421,7 +577,7 @@ class Service:
                         choice["delta"] = dict(content=text)
                     else:
                         choice["text"] = text
-                    await response.write(stream_data(dict(**base, choices=[choice])))
+                    await write(stream_data(dict(**base, choices=[choice])))
                 elif not stream:
                     fragments.append(text)
                 if finish:
@@ -432,13 +588,14 @@ class Service:
                 completion_tokens=count,
                 total_tokens=len(ids) + count,
             )
+            if control and chat and (budget is not None or structured):
+                usage["completion_tokens_details"] = {
+                    "reasoning_tokens": control.reason_tokens
+                }
             if stream:
                 if (body.get("stream_options") or {}).get("include_usage"):
-                    await response.write(
-                        stream_data(dict(**base, choices=[], usage=usage))
-                    )
-                await response.write(b"data: [DONE]\n\n")
-                await response.write_eof()
+                    await write(stream_data(dict(**base, choices=[], usage=usage)))
+                await write(b"data: [DONE]\n\n")
                 return response
             choice = dict(index=0, finish_reason=finish)
             if chat:
@@ -484,6 +641,16 @@ async def serve(args):
     t = time.monotonic()
     keys = tenant_keys(getattr(args, "tenant_keys", None))
     runtime = Runtime(args)
+    try:
+        await _serve(args, runtime, keys, t)
+    finally:
+        # Tokenizer setup can fail while the native worker is still starting.
+        # A cancelled run_in_executor call can also outlive its Python task.
+        await asyncio.get_running_loop().shutdown_default_executor()
+        runtime.close()
+
+
+async def _serve(args, runtime, keys, t):
     _, front = await asyncio.gather(
         asyncio.to_thread(runtime.start),
         asyncio.to_thread(Frontend, args.model, args.media_root),
@@ -527,14 +694,17 @@ async def serve(args):
         if service.failed:
             raise RuntimeError("native worker failed")
     finally:
-        await runner.cleanup()
-        stopping.cancel()
-        task.cancel()
-        await asyncio.gather(task, stopping, return_exceptions=True)
-        await loop.shutdown_default_executor()
-        if failure_pipe:
-            runtime.watch_failures(-1)
-            loop.remove_reader(rd)
-            os.close(rd)
-            os.close(wr)
-        runtime.close()
+        service.fail()
+        try:
+            await runner.cleanup()
+        finally:
+            stopping.cancel()
+            task.cancel()
+            await asyncio.gather(task, stopping, return_exceptions=True)
+            for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+                loop.remove_signal_handler(sig)
+            if failure_pipe:
+                runtime.watch_failures(-1)
+                loop.remove_reader(rd)
+                os.close(rd)
+                os.close(wr)

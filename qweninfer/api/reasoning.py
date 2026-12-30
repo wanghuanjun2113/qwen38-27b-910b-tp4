@@ -77,6 +77,7 @@ class ReasoningParser:
         self.depth = int(thinking)
         self.implicit = thinking
         self.separator = False
+        self.force_close = False
         self.buf = ""
         self.code = _CodeSpans()
         self.has_text = False
@@ -132,6 +133,17 @@ class ReasoningParser:
         i = 0
         while i < len(self.buf):
             c = self.buf[i]
+            if (
+                self.force_close
+                and c == "<"
+                and self.state == "thinking"
+                and self.buf.startswith(END_THINK, i)
+            ):
+                # The budget may expire inside a quoted fragment. The forced
+                # model delimiter must still resume the final answer channel.
+                self.code = _CodeSpans()
+                self.depth = 1
+                self.force_close = False
             if self.code.literal(c) or c != "<":
                 i += 1
                 continue

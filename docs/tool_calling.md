@@ -71,7 +71,7 @@ print(last.choices[0].message.content)
 | `function.strict` | true 要求每个对象都设置 `additionalProperties:false`，所有字段都列入 required。可选值可通过允许 null 表达 |
 | `{"type":"custom","custom":{"name":"echo","format":{"type":"text"}}}` | 支持自定义自由文本输入。返回 `type=custom`、`custom.name` 和 `custom.input`。命名时使用 `{"type":"custom","custom":{"name":"echo"}}` |
 
-`auto` 与 `required` 需要工具列表。返回前校验生成参数，含严格模式以及非严格模式中明确声明的类型、必填项和限制。非严格模式若 Schema 允许额外字段则保留。使用本地 JSON 引用，禁止远程解析。当前采用参数校验和失败保护，未做词表级的 JSON 文法约束。接口以工具是否完整合法决定能否返回成功。自定义文法、旧式 functions/function_call、Responses API、内置远程工具及工具模式与 logprobs 组合均未提供。
+`auto` 与 `required` 需要工具列表。返回前校验生成参数，含严格模式以及非严格模式中明确声明的类型、必填项和限制。非严格模式若 Schema 允许额外字段则保留。使用本地 JSON 引用，禁止远程解析。工具参数在解析后按 Schema 校验。[JSON 约束解码](generation.md)用于最终回答，不能与活跃工具放在同一轮，可在工具回填后设置 `tool_choice="none"` 再约束最终回答。接口以工具是否完整合法决定能否返回成功。自定义文法、旧式 functions/function_call、Responses API、内置远程工具及工具模式与 logprobs 组合均未提供。
 
 ## 流式和多轮
 

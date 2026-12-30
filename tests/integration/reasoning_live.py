@@ -154,7 +154,10 @@ async def request(client, data, stream, row):
         usage and usage.total_tokens == usage.prompt_tokens + usage.completion_tokens,
         "usage",
     )
-    check(0 < usage.completion_tokens <= data["max_tokens"], "token limit")
+    bound = data.get("max_completion_tokens",data.get("max_tokens"))
+    check(0 < usage.completion_tokens <= bound, "token limit")
+    if usage.completion_tokens_details is not None:
+        row["reasoning_tokens"] = usage.completion_tokens_details.reasoning_tokens
     row.update(
         prompt=usage.prompt_tokens,
         completion=usage.completion_tokens,

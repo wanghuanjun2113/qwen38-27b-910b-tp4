@@ -46,9 +46,10 @@ def stage(path, root):
     with tarfile.open(verify(path), "r:gz") as archive:
         dest = root / "lib"
         dest.mkdir(parents=True, exist_ok=True)
-        for name in ("core.so", "plan.so", "resize.so"):
-            with (dest / name).open("xb") as fd:
-                fd.write(archive.extractfile(src + "build/" + name).read())
+        # Build the core and plan together: the legacy plan embeds the old
+        # library search path. Only the image library is location independent.
+        with (dest / "resize.so").open("xb") as fd:
+            fd.write(archive.extractfile(src + "build/resize.so").read())
 
 
 if __name__ == "__main__":

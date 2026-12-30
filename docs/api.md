@@ -58,7 +58,11 @@ curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
 |---|---|
 | model | 可省略。显式指定必须是 qwen3.6 |
 | messages / prompt | 只传一项。消息列表按权重自带的 chat_template.jinja 渲染。文本补全不自动加聊天模板 |
-| max_completion_tokens / max_tokens | 前者优先，必须为正整数。默认最多 1024 且不超过剩余上下文 |
+| max_completion_tokens / max_tokens | 前者优先，正整数。思考、标记、正文及工具调用共用总上限。默认最多 1024 且不超过剩余上下文 |
+| thinking_token_budget | 聊天思考上限。0 立即闭合，-1 或省略时不限 |
+| reasoning_effort | 聊天推理强度。支持 none、minimal、low、medium、high、xhigh、max，映射见[模板行为](generation.md) |
+| presence_penalty / frequency_penalty | 已生成 token 的出现惩罚与按次数惩罚，均为 [−2, 2]，默认 0 |
+| response_format / structured_outputs.json | 两种入口择一。支持 text、json_object 与 json_schema，详见[结构化输出](generation.md) |
 | temperature | 默认 0 走贪心，正有限值启用随机采样 |
 | top_k / topK | 默认 -1，-1 或 0 表示不限，1 到 248077 按分数截断，同分按 ID 升序。1 走贪心 |
 | top_p / topP | 默认 1，范围 (0,1]。归一化后保留累计概率第一次达到阈值的最短前缀 |
@@ -75,7 +79,7 @@ curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
 | include_reasoning | 设为 false 时优先隐藏思考，禁止同时请求 logprobs。单独传入会开启解析，详见[选项组合](reasoning.md) |
 | tools | function 与文本 custom，最多 128 个。详见[工具协议](tool_calling.md) |
 
-这是 OpenAI 风格接口子集。未知顶层字段、路由不匹配、批量 prompt、惩罚、logit_bias、stop_token_ids、response_format 等返回 400。chat_template_kwargs 仅接受 enable_thinking、preserve_thinking、add_vision_id 和 reasoning_effort。超额请求返回 429，非流式队列超时返回 504，已经开始的流通过错误事件结束。服务未内置 TLS。
+这是 OpenAI 风格接口子集。未知顶层字段、路由不匹配、批量 prompt、repetition_penalty、logit_bias、stop_token_ids 等返回 400。chat_template_kwargs 仅接受 enable_thinking、preserve_thinking、add_vision_id 和 reasoning_effort。超额请求返回 429，非流式队列超时返回 504，已经开始的流通过错误事件结束。服务未内置 TLS。
 
 重叠停止词以最早完成的匹配为准，同时匹配时取最长。用量包含完成停止词的最后一个 token，不计同一轮的后续词。正常的单词可能跨多个 token，UTF-8 在结束时刷新，残缺码点按替换字符处理。收到 error 或缺少 [DONE] 的流应按失败处理，即使 HTTP 状态已经为 200。
 
@@ -93,6 +97,20 @@ curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
 | stream | true 时用 delta.tool_calls 和 index 增量拼接，同一响应最多有一个正常结束标记 |
 
 参见[端到端调用示例](../examples/tool_calling.py)与[协议说明](tool_calling.md)。服务不会执行外部工具。
+
+## 断连与慢客户端
+
+[HTTP 服务](../qweninfer/api/server.py)对在途请求限流，满载返回 429。读取请求体超时返回 408，等待调度超时返回 504。已开始的 SSE 在仍能写入时发送错误对象、`finish_reason="error"` 和单个 `[DONE]`。客户端须把缺少结束事件、传输中断或明确的错误都当作失败。即使看到了部分工具参数也不能执行。
+
+[连接监测](../qweninfer/api/transport.py)在断连后取消处理任务。等待中的请求从调度队列或热更等待列表移除，设备已经借用的 KV 页和槽位在该步返回后释放。已完成的可复用前缀可以保留，活动页、共享引用和空闲缓存页在指标中分别统计。
+
+| 环境变量 | 模块启动参数和默认值 | 含义 |
+|---|---|---|
+| `MAX_PENDING_CHUNKS` | `--max-pending-chunks 64` | 每个请求最多积压的已验证输出批次数，达到上限后再入队会终止该请求 |
+| `WRITE_TIMEOUT` | `--write-timeout 15` | 单次阻塞写入上限，秒。超时后中止连接 |
+| `QUEUE_TIMEOUT` | `--queue-timeout 60` | 读取正文和入队等待分别使用该上限，秒 |
+
+流式套接字请求 64 KiB 的发送缓冲区。实际容量由操作系统决定。写超时从写入阻塞计算，客户端停止读取到阻塞之间还会经过缓冲时间。用 `/metrics` 观察 `engine:client_disconnects_total`、`engine:slow_clients_total`、`engine:io_timeouts_total` 和 `engine:output_errors_total`。同一慢客户端可能同时触发积压与写超时。
 
 ## 原生启动选项
 

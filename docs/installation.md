@@ -14,7 +14,7 @@ export QWENINFER_HOME=/data/qweninfer
 
 - 省略 `QWENINFER_HOME` 时使用 `~/.local/share/qweninfer`。其中 `app/` 为安装的 Python 源码，`lib/` 为运行库，`ops/` 为算子，`config/model-dir` 保存权重路径，`weights/` 保存按元数据区分的分片，`cache/` 为编译和运行临时目录。
 - `./install.sh --check` 在临时目录核验依赖、算子和运行库。安装过程不需要映射 NPU。重复执行会校验一致性，遇到不同内容时拒绝覆盖。升级请使用新目录，回退时重新指向旧目录。
-- 已有完整 Git 历史的克隆会从固定提交取出经过 SHA256 校验的 ABI 57 归档，存放在 `dist/`。只选取动态库和算子，服务代码始终来自当前工作树。浅克隆需要访问私有仓库。源码 ZIP 不含 Git 历史，须另备归档或源码编译。
+- 已有完整 Git 历史的克隆会从固定提交取出经过 SHA256 校验的 ABI 57 归档，存放在 `dist/`。复用 `resize.so` 和算子。固定镜像内用 [build.sh](../scripts/build.sh) 的 `--runtime-only` 模式从当前源码编译 `core.so` 与 `plan.so`，校验 `execute_controlled` 符号及 `llguidance` 等依赖。升级时不能只复制 Python 目录。浅克隆需要访问私有仓库。源码 ZIP 不含 Git 历史，须另备归档或源码编译。
 - 离线部署请先在完整克隆里执行 `python3 scripts/artifacts.py fetch`，复制输出的文件到目标机，并预先加载匹配镜像。执行 `./install.sh --offline /path/to/qweninfer-abi57-910b4-aarch64.tar.gz`。
 - 从源码构建使用 `CATLASS_ROOT=/data/catlass ./install.sh --build-from-source`。构建资源要求和单独的算子安装入口见[算子说明](../operators/README.md)。
 

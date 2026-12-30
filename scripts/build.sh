@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build the runtime in the pinned ARM64 image after installing the operators.
 set -euo pipefail
-if [[ $# -ne 1 && $# -lt 3 ]]; then
-    echo "Usage: bash scripts/build.sh DATA_ROOT [TEST_NAME TEST_SOURCE [flags...]]" >&2
+if [[ $# -ne 1 && $# -lt 3 && ${2:-} != --runtime-only ]]; then
+    echo "Usage: bash scripts/build.sh DATA_ROOT [--runtime-only | TEST_NAME TEST_SOURCE [flags...]]" >&2
     exit 2
 fi
 src=$(cd "$(dirname "$0")/../csrc" && pwd -P)
@@ -25,7 +25,7 @@ cann_compile() {
         "$@" -Wl,--no-as-needed -lcust_opapi -lopapi -lnnopbase -lhccl -lascendcl -ldl -pthread
 }
 
-if (( $# )); then
+if (( $# )) && [[ $1 != --runtime-only ]]; then
     name=$1
     shift
     [[ $name =~ ^[a-zA-Z0-9_-]+$ ]] || { echo "Invalid test name" >&2; exit 2; }
@@ -42,6 +42,10 @@ for mod in w8 small rendezvous project swiglu chain prompt decode collected join
 done
 cann_compile -o "$stage/core.so" -shared "$src/runtime/core.cpp"
 cann_compile -o "$stage/plan.so" -shared "$src/model/plan.cpp" "${links[@]}"
+if [[ ${1:-} == --runtime-only ]]; then
+    mv "$stage"/{core,plan}.so "$lib/"
+    exit 0
+fi
 torch=$python_lib/torch
 g++ -std=c++20 -O2 -fPIC -shared "$src/preprocessing/resize.cpp" \
     -I"$torch/include" -L"$torch/lib" -Wl,-z,defs,-rpath,"$torch/lib" -ltorch_cpu -lc10 \

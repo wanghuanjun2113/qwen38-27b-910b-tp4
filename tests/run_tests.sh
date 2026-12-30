@@ -21,6 +21,8 @@ echo "Test output: $OUT"
 "$python" -B -m unittest discover -s tests/unit
 "${CXX:-c++}" -std=c++17 -O3 tests/operators/sampling.cpp -o "$OUT/sampling"
 "$OUT/sampling"
+"${CXX:-c++}" -std=c++17 -O3 tests/operators/controls.cpp -o "$OUT/controls"
+"$OUT/controls"
 [[ ${1:-} == --extended ]] || exit 0
 if [[ -n ${ASCEND_HOME_PATH:-} ]]; then
     bash scripts/build.sh "$OUT" guard-test "$root/tests/operators/guard.cpp"

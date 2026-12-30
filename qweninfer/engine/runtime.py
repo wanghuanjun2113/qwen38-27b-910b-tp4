@@ -10,6 +10,7 @@ from array import array
 from qweninfer.config import LIB_DIR, OPS_DIR
 from qweninfer.config import ROOT as ROOT
 
+from .controls import Rule, prepare_rules
 from .scheduler import (
     CHUNK,
     PAGE,
@@ -125,6 +126,7 @@ def prepare(step):
 class Runtime:
     def __init__(self, args):
         self.args = args
+        self.initialized = False
         self.lib = ct.CDLL(str(LIB_DIR / "core.so"), mode=ct.RTLD_GLOBAL)
         self.lib.initialize.argtypes = [ct.c_char_p] * 4 + [I, I, I]
         self.lib.state_sizes.argtypes = [ct.POINTER(ct.c_size_t)]
@@ -137,6 +139,11 @@ class Runtime:
             ct.c_void_p,
         ]
         self.lib.execute.restype = I
+        self.lib.execute_controlled.argtypes = [
+            *self.lib.execute.argtypes,
+            ct.POINTER(Rule),
+        ]
+        self.lib.execute_controlled.restype = I
         self.lib.shutdown_engine.restype = None
         self.lib.watch_failures.argtypes = [I]
         self.lib.watch_failures.restype = None
@@ -186,6 +193,7 @@ class Runtime:
             getattr(a, "prefix_checkpoints", 0),
         ):
             raise RuntimeError("native setup failed")
+        self.initialized = True
         sizes = (ct.c_size_t * 4)()
         self.lib.state_sizes(sizes)
         self.sizes = dict(
@@ -215,13 +223,15 @@ class Runtime:
         r = step.rows[0]
         if step.prefill and r.media is not None:
             media = r.media.view(r.done, r.done + step.width, self)
-        status = self.lib.execute(
-            ct.byref(inp),
-            pages,
-            result,
-            logits,
-            ct.byref(media) if media is not None else None,
-        )
+        picture = ct.byref(media) if media is not None else None
+        rules = None
+        if step.controlled:
+            rules = prepare_rules(step)
+            status = self.lib.execute_controlled(
+                ct.byref(inp), pages, result, logits, picture, rules
+            )
+        else:
+            status = self.lib.execute(ct.byref(inp), pages, result, logits, picture)
         if status:
             raise RuntimeError("native verification failed or disagreed with replay")
         if step.speculate and (not step.prefill or (inp.next[0] < 0 and r.limit > 1)):
@@ -235,6 +245,8 @@ class Runtime:
         if step.prefill:
             if inp.next[0] >= 0:
                 return [[]], None
+            if rules is not None and rules[0].failed:
+                return [[TOKEN_COUNT]], None
             return [[result[0]]], logits
         values, start = [], 0
         for width in step.lengths():
@@ -246,6 +258,10 @@ class Runtime:
                 del row[width - padded :]
             if min(row) < 0:
                 raise RuntimeError("invalid verification status")
+            if rules is not None and any(
+                rules[start + j].failed for j in range(len(row))
+            ):
+                row = [TOKEN_COUNT]
             values.append(row)
             start += width
         return values, logits
@@ -424,4 +440,6 @@ class Runtime:
         return True
 
     def close(self):
-        self.lib.shutdown_engine()
+        if self.initialized:
+            self.initialized = False
+            self.lib.shutdown_engine()

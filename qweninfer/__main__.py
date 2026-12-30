@@ -44,9 +44,16 @@ def main():
     parser.add_argument("--max-inflight", type=int, default=64)
     parser.add_argument("--queue-timeout", type=float, default=60.0)
     parser.add_argument("--health-timeout", type=float, default=10.0)
+    parser.add_argument("--write-timeout", type=float, default=15.0)
+    parser.add_argument("--max-pending-chunks", type=int, default=64)
     args = parser.parse_args()
-    if args.max_inflight < 1 or not all(
-        math.isfinite(t) and t > 0 for t in (args.queue_timeout, args.health_timeout)
+    if (
+        args.max_inflight < 1
+        or args.max_pending_chunks < 1
+        or not all(
+            math.isfinite(t) and t > 0
+            for t in (args.queue_timeout, args.health_timeout, args.write_timeout)
+        )
     ):
         parser.error("positive request capacity and finite positive timeouts required")
     if not args.enable_prefix_caching:

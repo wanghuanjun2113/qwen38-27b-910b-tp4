@@ -1,4 +1,5 @@
 #include "../model/vision.hpp"
+#include "../sampling/controls.hpp"
 #include <atomic>
 #include <unistd.h>
 #include <condition_variable>
@@ -50,6 +51,7 @@ struct Task {
     Picture *pic = nullptr;
     Media *media = nullptr;
     int sampling = 0;
+    sampling::Control *controls = nullptr;
 };
 struct Worker {
     State state;
@@ -223,6 +225,16 @@ struct Group {
             const uint16_t *data[TP];
             for (int j = 0; j < TP; ++j)
                 data[j] = shards[j] + row * Shard;
+            if (job.controls && job.controls[row].enabled()) {
+                auto &control = job.controls[row];
+                static thread_local sampling::Controlled sampler;
+                int token = sampler.sample(data, Shard, sampling::Tokens, in.draws[i], offset, control);
+                // Finish the collective with a safe embedding. The controller
+                // drops this row if this position is in the verified prefix.
+                control.failed = token < 0;
+                sampled[row] = token < 0 ? 0 : token;
+                continue;
+            }
             static thread_local sampling::Histogram hist;
             sampled[row] = hist.sample(data, Shard, sampling::Tokens, in.draws[i], offset);
         }
@@ -350,7 +362,9 @@ struct Group {
             int k = 0;
             for (int i = 0; i < t.input->b; ++i)
                 k = std::max(k, t.input->draws[i].k);
-            if (k)
+            if (t.controls)
+                t.sampling = 1;
+            else if (k)
                 t.sampling = k <= sampling::Shortlist && !std::getenv("C12_FULL_SAMPLING") ? 2 : 1;
         }
         job = t;
@@ -401,6 +415,15 @@ extern "C" void watch_failures(int fd) { failure_fd.store(fd); }
 extern "C" int execute(Input *input, int *admitted, Output *out, uint16_t *logits,
                        Media *media) {
     group->submit({input, admitted, out, logits, 0, nullptr, media});
+    return out->check(*input);
+}
+
+// Keep execute() and the plan ABI unchanged for unmodified requests.
+extern "C" int execute_controlled(Input *input, int *admitted, Output *out,
+                                  uint16_t *logits, Media *media, sampling::Control *controls) {
+    Task t{input, admitted, out, logits, 0, nullptr, media};
+    t.controls = controls;
+    group->submit(t);
     return out->check(*input);
 }
 

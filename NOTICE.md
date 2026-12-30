@@ -21,3 +21,5 @@
 08 版本新增[前缀目录](qweninfer/cache/prefix_cache.py)和[验证后回放](operators/ascendc/linear_attention/project.cpp)。[查询分组](operators/ascendc/attention/prompt.cpp)按共享 K、V 组织 6 个查询头，沿用上述 CATLASS 头文件版本。
 
 09 版本新增 [跨卡数据交换](csrc/runtime/direct.hpp)、[指定位置的归约](operators/ascendc/communication/collected.cpp)、[门控和动态量化](operators/ascendc/activation/join.cpp) 和 [BF16 词表矩阵](operators/catlass/words.cpp)，并将 [GDN 验证](operators/ascendc/linear_attention/project.cpp) 改为按位置递推。仍使用以上 CANN、CATLASS 和 Triton Ascend 编译环境。
+
+生成控制参考 vLLM 的[请求参数](https://github.com/vllm-project/vllm/blob/1c7be15f41b89f00af1dba0e09ff5e55c1f8e628/vllm/entrypoints/openai/chat_completion/protocol.py)和[惩罚语义](https://github.com/vllm-project/vllm/blob/1c7be15f41b89f00af1dba0e09ff5e55c1f8e628/vllm/v1/worker/gpu/sample/penalties.py)。JSON Schema 约束调用镜像中的 [llguidance 1.7.6](https://github.com/microsoft/llguidance)（MIT），代码树不包含其二进制或源码。

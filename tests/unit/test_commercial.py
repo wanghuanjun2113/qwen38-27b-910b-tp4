@@ -187,9 +187,9 @@ class CommercialAPI(unittest.IsolatedAsyncioTestCase):
             {"top_logprobs": 0},
             {"messages": []},
             {"logit_bias": {"17": -100}},
-            {"frequency_penalty": 1},
+            {"frequency_penalty": 2.01},
             {"stop_token_ids": [1]},
-            {"response_format": {"type": "json_object"}},
+            {"response_format": {"type": "json_array"}},
         ]:
             self.assertEqual((await self.post(x)).status, 400, x)
         for bad in ([-1], [248077], [], [[1], [2]], ["a", "b"]):

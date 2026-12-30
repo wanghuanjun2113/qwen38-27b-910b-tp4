@@ -10,6 +10,8 @@ FIELDS = frozenset(
     "model user messages prompt tools tool_choice parallel_tool_calls "
     "chat_template_kwargs add_generation_prompt enable_reasoning_parser include_reasoning "
     "max_tokens max_completion_tokens temperature top_k topK top_p topP seed n "
+    "presence_penalty frequency_penalty response_format structured_outputs "
+    "thinking_token_budget reasoning_effort "
     "stream stream_options stop ignore_eos cache_salt logprobs top_logprobs "
     "skip_special_tokens".split()
 )
@@ -37,6 +39,36 @@ def tenant_keys(path):
     return {"Bearer " + k: v for k, v in mapping.items()}
 
 
+EFFORT = {
+    "none": None,
+    "minimal": "low",
+    "low": "low",
+    "medium": "medium",
+    "high": "xhigh",
+    "xhigh": "xhigh",
+    "max": "xhigh",
+}
+
+
+def chat_options(body):
+    """Translate the wire-level effort to the three modes in the Qwen template."""
+    effort = body.get("reasoning_effort")
+    if effort is None:
+        return body
+    if not isinstance(effort, str) or effort not in EFFORT:
+        raise ValueError("unsupported reasoning_effort")
+    level = EFFORT[effort]
+    options = body.get("chat_template_kwargs", {}).copy()
+    if options.get("reasoning_effort", level) != level or options.get(
+        "enable_thinking", level is not None
+    ) != (level is not None):
+        raise ValueError("reasoning_effort conflicts with chat_template_kwargs")
+    options["enable_thinking"] = level is not None
+    if level is not None:
+        options["reasoning_effort"] = level
+    return dict(body, chat_template_kwargs=options)
+
+
 def validate(body, path, model):
     if not isinstance(body, dict):
         raise ValueError("expected one JSON object")
@@ -59,6 +91,8 @@ def validate(body, path, model):
             "chat_template_kwargs",
             "enable_reasoning_parser",
             "include_reasoning",
+            "thinking_token_budget",
+            "reasoning_effort",
         )
     ):
         raise ValueError("chat parameters require messages")
@@ -77,6 +111,15 @@ def validate(body, path, model):
     ):
         if name in body and type(body[name]) is not bool:
             raise ValueError(name + " must be boolean")
+    for name in ("presence_penalty", "frequency_penalty"):
+        value = body.get(name, 0)
+        if type(value) not in (int, float) or not -2 <= value <= 2:
+            raise ValueError(name + " must be a number in [-2, 2]")
+    budget = body.get("thinking_token_budget")
+    if budget is not None and (type(budget) is not int or budget < -1):
+        raise ValueError("thinking_token_budget must be nonnegative or -1")
+    if budget is not None and budget >= 0 and body.get("logprobs"):
+        raise ValueError("thinking_token_budget cannot be combined with logprobs")
     if body.get("include_reasoning") is False and body.get("logprobs"):
         raise ValueError("logprobs may reveal a hidden reasoning token")
     options = body.get("stream_options", {})
@@ -97,6 +140,8 @@ def validate(body, path, model):
         or template.get("reasoning_effort", "xhigh") not in ("xhigh", "medium", "low")
     ):
         raise ValueError("invalid or unsupported chat_template_kwargs")
+    if "reasoning_effort" in body:
+        chat_options(body)
     if "top_logprobs" in body and not body.get("logprobs"):
         raise ValueError("top_logprobs requires logprobs=true")
     lp = body.get("top_logprobs", 1) if body.get("logprobs") else 0

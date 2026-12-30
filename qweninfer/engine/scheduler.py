@@ -131,6 +131,7 @@ class Request:
     namespace: tuple | None = field(default=(), kw_only=True)
     stopper: object = field(default=None, kw_only=True)
     sampling: Sampling | None = field(default=None, kw_only=True)
+    control: object = field(default=None, kw_only=True)
     cache_salt: str | None = field(default=None, kw_only=True)
     key: bytes = field(default=b"", init=False)
     scope: tuple = field(default=(), init=False)
@@ -210,6 +211,7 @@ class Step:
     regular: int = 0
     preserve: int = 0
     cut: int = 0
+    controlled: bool = False
 
     def lengths(self):
         return (self.source,) * self.regular + (self.width,) * (
@@ -230,6 +232,7 @@ class Queue:
         self.slots = list(reversed(range(SLOTS)))
         self.pending = deque()
         self.active = {}
+        self.controlled = 0
         self.decode_due = False
         self.select = select
         self.accepted_per_position = [0] * (width - 1)
@@ -237,6 +240,8 @@ class Queue:
 
     def release(self, r):
         del self.active[r.slot]
+        if r.control:
+            self.controlled -= 1
         self.slots.append(r.slot)
         self.prefix.unpin(r)
         if not r.out:
@@ -285,6 +290,8 @@ class Queue:
             if hit:
                 self.prefix.bind(r, hit, share)
             self.active[r.slot] = r
+            if r.control:
+                self.controlled += 1
         fresh = next((r for r in self.active.values() if not r.out), None)
         # A preceding prefill may have published a checkpoint after this admission.
         if fresh and not fresh.uploaded and fresh.key:
@@ -317,6 +324,27 @@ class Queue:
         )
         self.decode_due = mode == "prefill"
         if mode == "decode":
+            if self.controlled:
+                # Only the first MTP proposal is known on the host. Limit a
+                # constrained batch to that proposal and one verified target.
+                # For budget-only requests retain the normal path up to the
+                # boundary and again after the thought has ended.
+                controls = [r.control for r in decode if r.control]
+                if any(c.needs_rules(min(2, self.width)) for c in controls):
+                    return Step(
+                        decode,
+                        False,
+                        min(2, self.width),
+                        self.width > 1,
+                        controlled=True,
+                    )
+                left = min(
+                    (c.remaining for c in controls if c.remaining is not None),
+                    default=self.width,
+                )
+                if left < self.width:
+                    width = max(w for w in WIDTHS if w <= min(left, n))
+                    return Step(decode, False, width, self.width > 1)
             options = getattr(self.select, "lookup", None)
             if options and n > 2:
                 match, mixed, maximum = options
@@ -382,7 +410,16 @@ class Queue:
         if not (n == remaining and n - cut <= PAGE):
             n = cut
         draft = self.width > 1 and (fresh.limit > 1 or n < remaining or bool(frame))
-        return Step((fresh,), True, n, draft, preserve=frame, cut=cut if frame else 0)
+        rules = bool(n == remaining and fresh.control and fresh.control.needs_rules(1))
+        return Step(
+            (fresh,),
+            True,
+            n,
+            draft,
+            preserve=frame,
+            cut=cut if frame else 0,
+            controlled=rules,
+        )
 
     def commit(self, step, outputs):
         # A shape failure is a batch fault. Check all rows before exposing any.
@@ -449,8 +486,19 @@ class Queue:
                         break
             if not finish and len(r.out) + len(ids) == r.limit:
                 finish = "length"
-            if r.stopper is not None:
-                ids, finish = r.stopper.trim(ids, finish)
+            try:
+                if r.stopper is not None:
+                    if r.control and r.control.remaining is not None:
+                        r.stopper.force_close = r.control.remaining < len(ids)
+                    ids, finish = r.stopper.trim(ids, finish)
+                if r.control:
+                    r.control.commit(ids, r.stopper, finish)
+            except (ValueError, RecursionError, OverflowError, RuntimeError):
+                # Never publish a failed row as a normal stop, or abort peers.
+                self.counters["output_errors"] += 1
+                self.release(r)
+                yield r, [], "error"
+                continue
             if not step.prefill and step.speculate:
                 self.counters["verified_positions"] += r.accepted
                 self.counters["issued_positions"] += len(ids)
@@ -488,6 +536,7 @@ class Queue:
         ):
             lines.append(f"vllm:{key}_total {self.counters[key]}")
         for name in (
+            "output_errors",
             "prefix_hit_requests",
             "prefix_saves",
             "prefix_forks",

@@ -4,6 +4,8 @@ QwenInfer 可以把 Qwen3.8 输出的思考内容和最终回答分开。此功�
 
 ## 选择输出方式
 
+下表适用于普通聊天。指定有限思考预算或顶层推理强度时默认开启解析。JSON 约束会保持正文为 JSON，关闭解析时同时隐藏思考。[生成控制](generation.md)说明预算、强度和用量的关系。
+
 | enable_reasoning_parser | include_reasoning | 响应 |
 |---|---|---|
 | 省略 | 省略 | 兼容旧版，模型原始文本放入 content |

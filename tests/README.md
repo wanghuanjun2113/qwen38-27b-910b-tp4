@@ -21,6 +21,18 @@ python3 tests/integration/rounds.py
 
 [思考通道回归](integration/reasoning_live.py) 以 OpenAI SDK 核对分离、隐藏、显式禁用、长度截断、混合批次及工具调用。启动逐词服务后改用 `--width 1` 记录配置。扩展离线测试还包含[已验证片段切分与异常标签检查](integration/reasoning_edges.py)及 [Markdown 代码边界](integration/reasoning_markdown.py)。验证脚本仅记录模型思考内容的长度与摘要。
 
+## 生成控制和连接回收
+
+默认测试还包括[全词表惩罚及约束对照](operators/controls.cpp)。单测覆盖真实 tokenizer 位图、草稿回滚、长度边界、慢读阻塞、断连和关闭时的设备访问。依赖见 [requirements.txt](../requirements.txt)。
+
+以下在线脚本针对本机独立实例，需固定端口，运行时不得有其他业务流量。第一行覆盖两种输出方式、JSON、惩罚、思考预算与工具组合。第二行包含非法参数、文本补全和 32 路混合请求。最后一行主动断开 96 个连接，并在 `--slow` 指定的秒数内测试一个不读取响应的 TCP 客户端，建议在隔离测试时设 `WRITE_TIMEOUT=1 MAX_PENDING_CHUNKS=12` 启动实例。
+
+```bash
+python3 tests/integration/controls_live.py --width 32
+python3 tests/integration/controls_contract.py
+python3 tests/integration/client_lifecycle.py --slow 180
+```
+
 ## 独立设备对照
 
 [精度探针](accuracy/) 直接初始化引擎。须先停止同一组卡上的服务，在已映射独占 TP4 卡组的匹配镜像内运行。指定 MODEL_DIR、QWENINFER_HOME 和包含已生成分片的 CACHE_DIR。以下示例在容器源码根目录执行。
@@ -30,6 +42,7 @@ python3 -m tests.accuracy.sequential --tokens 145
 python3 -m tests.accuracy.cross --limit 135 --extend 4096
 python3 -m tests.accuracy.roundtrip --long
 python3 -m tests.accuracy.sampling_live --count 96
+python3 -m tests.accuracy.penalties
 ```
 
-以上依次覆盖逐词与投机对照、混合批次、长前缀与图像、带采样的投机验证。服务性能开发检查见 [benchmarks](../benchmarks/README.md)。
+以上依次覆盖逐词与投机对照、混合批次、长前缀与图像、带采样的投机验证、真实全词表分数与独立排序参考对照。服务性能开发检查见 [benchmarks](../benchmarks/README.md)。

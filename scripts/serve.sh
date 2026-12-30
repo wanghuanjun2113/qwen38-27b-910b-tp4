@@ -13,6 +13,7 @@ source /scripts/prepare_weights.sh
 printf '%s\n' "$MODEL_DIR" >/data/config/.model-dir.tmp
 mv -f /data/config/.model-dir.tmp /data/config/model-dir
 args=(--model "$model" --cache "$cache" --port "$PORT" --pages "$PAGES"
+      --write-timeout "$WRITE_TIMEOUT" --max-pending-chunks "$MAX_PENDING_CHUNKS"
       --queue-timeout "$QUEUE_TIMEOUT" --max-inflight "$MAX_INFLIGHT" --health-timeout "$HEALTH_TIMEOUT")
 if [[ $SINGLE_TENANT == 1 ]];then args+=(--single-tenant);fi
 if [[ -n ${TENANT_KEYS:-} ]];then args+=(--tenant-keys "$TENANT_KEYS");fi

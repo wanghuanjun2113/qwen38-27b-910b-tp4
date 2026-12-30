@@ -219,11 +219,11 @@ def cases():
         "4xx",
     )
     for tag, opts in [
-        ("frequency", dict(frequency_penalty=1.5)),
-        ("presence", dict(presence_penalty=1.5)),
+        ("frequency_range", dict(frequency_penalty=2.01)),
+        ("presence_range", dict(presence_penalty=-2.01)),
         ("repetition", dict(repetition_penalty=1.5)),
         ("logit_bias", dict(logit_bias={"17": 80})),
-        ("json_object", dict(response_format={"type": "json_object"})),
+        ("json_type", dict(response_format={"type": "json_array"})),
         ("stop_ids", dict(stop_token_ids=[17])),
         ("best_of", dict(best_of=2)),
         ("unknown", dict(unknown_qa_option=17)),
