@@ -27,12 +27,14 @@ from .protocol import (
     TextStream,
     chat_options,
     check_ids,
+    remove_unknown_fields,
     tenant_keys,
     validate,
 )
 from .reasoning import ReasoningParser, aliases, reasoning_mode
 from .structured import Compiler, StructuredStream, response_schema
 from .transport import ClientIO, terminate
+from .unsupported import log_unsupported
 
 MODEL = "qwen3.6"
 
@@ -65,6 +67,7 @@ class Service:
             tenant_keys(getattr(args, "tenant_keys", None)) if keys is None else keys
         )
         self.single = getattr(args, "single_tenant", False)
+        self.enable_thinking = getattr(args, "enable_thinking", False)
         if self.keys and self.single:
             raise ValueError("ambiguous cache scope")
         self.max_inflight = getattr(args, "max_inflight", 64)
@@ -413,12 +416,14 @@ class Service:
 
     def prepare(self, body):
         schema = response_schema(body)
-        if (
-            schema is not None
-            and "messages" in body
-            and body.get("thinking_token_budget") in (None, -1)
-        ):
-            options = {"enable_thinking": False, **body.get("chat_template_kwargs", {})}
+        # chat_options has already resolved top-level reasoning_effort. Use
+        # the same effective flag for the template, tool policy and parser.
+        options = body.get("chat_template_kwargs", {})
+        if "messages" in body and "enable_thinking" not in options:
+            options = dict(
+                options,
+                enable_thinking=self.enable_thinking or "reasoning_effort" in options,
+            )
             body = dict(body, chat_template_kwargs=options)
         ids, media, policy = prepare_tools(self.front, body)
         compiled = None
@@ -440,7 +445,7 @@ class Service:
             else (
                 "messages" in body
                 and body.get("add_generation_prompt", True)
-                and body.get("chat_template_kwargs", {}).get("enable_thinking", True)
+                and options["enable_thinking"]
             )
         )
         return ids, media, policy, compiled, thinking
@@ -474,6 +479,9 @@ class Service:
                 )
                 timeout_response.force_close()
                 return timeout_response
+            ignored = remove_unknown_fields(body)
+            if ignored:
+                await self.bounded_work(log_unsupported, req.path, ignored)
             stop, lp, sampling = validate(body, req.path, MODEL)
             body = chat_options(body)
             ids, media, policy, compiled, thinking = await self.bounded_work(

@@ -221,14 +221,17 @@ def cases():
     for tag, opts in [
         ("frequency_range", dict(frequency_penalty=2.01)),
         ("presence_range", dict(presence_penalty=-2.01)),
+        ("json_type", dict(response_format={"type": "json_array"})),
+    ]:
+        yield "A.invalid." + tag, COMP, {**tokens(1), **opts}, "4xx"
+    for tag, opts in [
         ("repetition", dict(repetition_penalty=1.5)),
         ("logit_bias", dict(logit_bias={"17": 80})),
-        ("json_type", dict(response_format={"type": "json_array"})),
         ("stop_ids", dict(stop_token_ids=[17])),
         ("best_of", dict(best_of=2)),
         ("unknown", dict(unknown_qa_option=17)),
     ]:
-        yield "A.unsupported." + tag, COMP, {**tokens(1), **opts}, "explicit"
+        yield "A.ignored." + tag, COMP, {**tokens(1), **opts}, "2xx"
     for tag, ids in [
         ("empty", []),
         ("negative", [-1]),

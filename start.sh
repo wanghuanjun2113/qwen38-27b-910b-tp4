@@ -4,8 +4,10 @@ usage() {
     cat <<'HELP'
 Usage: ./start.sh [--model /absolute/path] [--devices 4,5,6,7] [--port N]
                   [--single-tenant | --no-single-tenant | --tenant-keys FILE]
+                  [--enable-thinking | --no-enable-thinking]
                   [--pages N] [--width N] [--chunk N] [--prefix-checkpoints N] [--eager]
                   [--dram-mib auto|N] [--ssd-mib auto|N] [--ssd-dir /absolute/path]
+Thinking is off by default. A request can override the server setting.
 The TP4 prefix pool uses available DRAM on demand (default: auto, 70%).
 SSD is off by default. Use --ssd-mib auto for 80% of the largest free SSD
 or specify a size in MiB. Use --dram-mib 0 --ssd-mib 0 for HBM only.
@@ -30,6 +32,8 @@ while (( $# )); do
         --ssd-mib) SSD_MIB=${2:?missing SSD budget};shift;;
         --ssd-dir) SSD_DIR=${2:?missing SSD directory};shift;;
         --eager) EAGER=1;;
+        --enable-thinking) ENABLE_THINKING=1;;
+        --no-enable-thinking) ENABLE_THINKING=0;;
         --single-tenant) SINGLE_TENANT=1;;
         --no-single-tenant) SINGLE_TENANT=0;;
         --tenant-keys) TENANT_KEYS=${2:?missing file};shift;;
@@ -57,6 +61,7 @@ if [[ -n ${SSD_DIR:-} ]]; then
     [[ $SSD_DIR == /* && $SSD_DIR != *:* && $SSD_DIR != *$'\n'* && $SSD_DIR != *$'\r'* ]] || die "无效的 SSD 目录"
 fi
 [[ $EAGER == 0 || $EAGER == 1 ]] || die "invalid EAGER"
+[[ $ENABLE_THINKING == 0 || $ENABLE_THINKING == 1 ]] || die "ENABLE_THINKING must be 0 or 1"
 [[ $SINGLE_TENANT == auto || $SINGLE_TENANT == 0 || $SINGLE_TENANT == 1 ]] || die "invalid SINGLE_TENANT"
 if [[ ${TENANT_KEYS+x} ]];then
     [[ $SINGLE_TENANT != 1 ]] || die "单租户与密钥模式互斥"

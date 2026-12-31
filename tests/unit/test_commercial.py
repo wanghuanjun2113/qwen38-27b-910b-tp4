@@ -8,14 +8,16 @@ import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from aiohttp.test_utils import TestClient, TestServer
 
-from qweninfer.models.qwen38.frontend import Frontend
-from qweninfer.engine.runtime import Runtime
+from qweninfer.api import unsupported
 from qweninfer.api.protocol import ByteTokens, TextStream
-from qweninfer.engine.scheduler import SLOTS, TOKEN_COUNT, WIDTH, Queue, Request, Step
 from qweninfer.api.server import Service
+from qweninfer.engine.runtime import Runtime
+from qweninfer.engine.scheduler import SLOTS, TOKEN_COUNT, WIDTH, Queue, Request, Step
+from qweninfer.models.qwen38.frontend import Frontend
 
 
 def options(**kwargs):
@@ -186,9 +188,7 @@ class CommercialAPI(unittest.IsolatedAsyncioTestCase):
             {"logprobs": True, "top_logprobs": 1.5},
             {"top_logprobs": 0},
             {"messages": []},
-            {"logit_bias": {"17": -100}},
             {"frequency_penalty": 2.01},
-            {"stop_token_ids": [1]},
             {"response_format": {"type": "json_array"}},
         ]:
             self.assertEqual((await self.post(x)).status, 400, x)
@@ -199,6 +199,71 @@ class CommercialAPI(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.s.steps, 0)
         self.assertFalse(self.s.queue.prefix.entries)
         self.assertFalse(self.s.queue.pending)
+
+    async def test_unsupported_fields_are_logged_without_values(self):
+        await self.start()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "errors" / "requests.log"
+            with patch.object(unsupported, "LOG_FILE", path):
+                ref = await (await self.post()).json()
+                self.assertFalse(path.exists())
+                response = await self.post(
+                    {
+                        "logit_bias": {"17": -100},
+                        "stop_token_ids": [1],
+                        "private_extension": "secret-value",
+                    }
+                )
+                self.assertEqual(response.status, 200)
+                actual = await response.json()
+                self.assertEqual(actual["choices"], ref["choices"])
+                self.assertEqual(actual["usage"], ref["usage"])
+                body = {
+                    "messages": [{"role": "user", "content": "private request body"}],
+                    "enable_thinking": False,
+                }
+                first = await self.client.post("/tokenize", json=body)
+                body.update(
+                    stream_options={"unknown_flag": True},
+                    chat_template_kwargs={"vendor": "secret-value"},
+                )
+                second = await self.client.post("/tokenize", json=body)
+                self.assertEqual(await first.json(), await second.json())
+                self.assertEqual(
+                    (
+                        await self.post({"n": 2, "unsupported_option": "secret-value"})
+                    ).status,
+                    400,
+                )
+                records = [json.loads(s) for s in path.read_text().splitlines()]
+                self.assertEqual(len(records), 3)
+                self.assertEqual(
+                    set(records[0]["fields"]),
+                    {"logit_bias", "stop_token_ids", "private_extension"},
+                )
+                self.assertEqual(
+                    set(records[1]["fields"]),
+                    {"stream_options.unknown_flag", "chat_template_kwargs.vendor"},
+                )
+                self.assertEqual(records[2]["fields"], ["unsupported_option"])
+                self.assertNotIn("secret-value", path.read_text())
+                self.assertNotIn("private request body", path.read_text())
+
+    async def test_failed_log_does_not_interrupt_requests(self):
+        await self.start()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "unwritable" / "requests.log"
+            path.parent.write_text("obstruction")
+            with patch.object(unsupported, "LOG_FILE", path):
+                with self.assertLogs(unsupported.__name__, level="ERROR"):
+                    self.assertEqual((await self.post({"typo": 1})).status, 200)
+                    self.assertEqual(
+                        (await self.post({"typo": 2, "n": True})).status, 400
+                    )
+                path.parent.unlink()
+                self.assertEqual((await self.post({"recovered": 1})).status, 200)
+                self.assertEqual(json.loads(path.read_text())["fields"], ["recovered"])
+                self.assertEqual((await self.client.get("/health")).status, 200)
 
     async def test_overlapping_stops_and_accounting(self):
         await self.start()

@@ -59,7 +59,8 @@ curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
 | model | 可省略。显式指定必须是 qwen3.6 |
 | messages / prompt | 只传一项。消息列表按权重自带的 chat_template.jinja 渲染。文本补全不自动加聊天模板 |
 | max_completion_tokens / max_tokens | 前者优先，正整数。思考、标记、正文及工具调用共用总上限。默认最多 1024 且不超过剩余上下文 |
-| thinking_token_budget | 聊天思考上限。0 立即闭合，-1 或省略时不限 |
+| enable_thinking | 自定义顶层布尔值，和 messages 平级，优先于模板开关、reasoning_effort 及启动设置。只适用于聊天和含 messages 的 /tokenize |
+| thinking_token_budget | 聊天思考上限，单独指定不会开启思考。0 立即闭合，-1 或省略时不限 |
 | reasoning_effort | 聊天推理强度。支持 none、minimal、low、medium、high、xhigh、max，映射见[模板行为](generation.md) |
 | presence_penalty / frequency_penalty | 已生成 token 的出现惩罚与按次数惩罚，均为 [−2, 2]，默认 0 |
 | response_format / structured_outputs.json | 两种入口择一。支持 text、json_object 与 json_schema，详见[结构化输出](generation.md) |
@@ -68,7 +69,7 @@ curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
 | top_p / topP | 默认 1，范围 (0,1]。归一化后保留累计概率第一次达到阈值的最短前缀 |
 | seed | 可选有符号 64 位整数。不传时每个采样请求生成新种子 |
 | n | 只支持 1。多候选会返回 HTTP 400 |
-| chat_template_kwargs / add_generation_prompt | 传给模板，后者默认 true。关闭思考用 enable_thinking=false |
+| chat_template_kwargs / add_generation_prompt | 后者默认 true。模板内 enable_thinking 的布尔值覆盖服务默认值，见[思考开关](reasoning.md#是否生成思考) |
 | stream / stream_options.include_usage | 默认关闭。SSE 可请求末尾用量 |
 | stop / ignore_eos | 支持停止字符串或非空字符串列表。忽略 EOS 不取消输出长度上限 |
 | user | 可选非空字符串，仅用于在租户内部继续隔离缓存，不能证明身份 |
@@ -79,9 +80,20 @@ curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
 | include_reasoning | 设为 false 时优先隐藏思考，禁止同时请求 logprobs。单独传入会开启解析，详见[选项组合](reasoning.md) |
 | tools | function 与文本 custom，最多 128 个。详见[工具协议](tool_calling.md) |
 
-这是 OpenAI 风格接口子集。未知顶层字段、路由不匹配、批量 prompt、repetition_penalty、logit_bias、stop_token_ids 等返回 400。chat_template_kwargs 仅接受 enable_thinking、preserve_thinking、add_vision_id 和 reasoning_effort。超额请求返回 429，非流式队列超时返回 504，已经开始的流通过错误事件结束。服务未内置 TLS。
+这是 OpenAI 风格接口子集。路由不匹配、批量 prompt、已知参数的非法类型或值仍返回 400。超额请求返回 429，非流式队列超时返回 504，已经开始的流通过错误事件结束。服务未内置 TLS。
 
 重叠停止词以最早完成的匹配为准，同时匹配时取最长。用量包含完成停止词的最后一个 token，不计同一轮的后续词。正常的单词可能跨多个 token，UTF-8 在结束时刷新，残缺码点按替换字符处理。收到 error 或缺少 [DONE] 的流应按失败处理，即使 HTTP 状态已经为 200。
+
+## 未知参数与日志
+
+`/v1/chat/completions`、`/v1/completions` 和 `/tokenize` 会在鉴权和准入后忽略未知请求参数。`repetition_penalty`、`logit_bias` 和 `stop_token_ids` 等暂不生效。服务会先移除未知字段，再检查已知字段。例如 `"n":2`、非法的 `reasoning_effort`、缺少必填结构或已知选项互斥仍会使该请求返回 HTTP 400，进程继续服务。
+
+[参数过滤](../qweninfer/api/protocol.py)覆盖请求顶层、`chat_template_kwargs`、`stream_options`、结构化输出选项及工具定义和选择的选项。不会把消息正文、JSON Schema 内的属性名或工具调用实参当作 API 选项过滤。`chat_template_kwargs` 识别 `enable_thinking`、`preserve_thinking`、`add_vision_id` 和 `reasoning_effort`。
+
+[日志写入](../qweninfer/api/unsupported.py)在工作线程执行，日志在首次遇到未知字段时创建。宿主机文件为 `$QWENINFER_HOME/logs/unsupported-params.log`，未设置安装目录时位于 `~/.local/share/qweninfer/logs/`。容器内对应 `/data/logs/unsupported-params.log`。
+
+- 每行是一个 UTF-8 JSON 对象，含 UTC 时间、`ERROR`、事件名、接口路径、未知字段名。嵌套字段保留所属选项路径。单个字段名最多记录 128 个字符，超过 64 个字段时分多行。不会记录请求体、字段值或认证头。
+- 每文件最多 100 MiB（104,857,600 字节）。下一条完整记录放不下时，当前文件改名为 `.1`，上一份 `.1` 变成 `.2`，覆盖原 `.2`。含当前文件最多 3 份。并发请求在写入与轮转时共用目录锁。日志目录或磁盘不可写时，服务向标准错误报告写入失败，继续处理请求，下次遇到未知字段再尝试写入。
 
 ## 工具调用
 
@@ -93,7 +105,7 @@ curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
 | parallel_tool_calls | 布尔值，默认 true。设为 false 后，单轮最多生成一个调用 |
 | function.strict | 严格对象须关闭额外字段，列出全部必填参数。输出按 Schema 校验 |
 | messages | 助手历史可携带 tool_calls。每个调用都要用 role=tool、相同 tool_call_id 回填一次 |
-| chat_template_kwargs | 工具启用时默认关闭思考，可显式开启。无工具请求沿用原有模板 |
+| chat_template_kwargs | 默认跟随服务思考开关，显式指定 enable_thinking 可覆盖本次请求 |
 | stream | true 时用 delta.tool_calls 和 index 增量拼接，同一响应最多有一个正常结束标记 |
 
 参见[端到端调用示例](../examples/tool_calling.py)与[协议说明](tool_calling.md)。服务不会执行外部工具。
@@ -119,6 +131,7 @@ curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
 
 宿主机脚本的参数和环境变量见[启动配置](installation.md#复现推理配置)。以下是容器内直接启动 Python 模块时的参数，完整列表可执行 `python3 -m qweninfer --help`。
 
+- `--enable-thinking` / `--no-enable-thinking` 控制聊天服务的默认思考模式。默认关闭，显式请求优先。
 - `--model`、`--cache`、`--plan` 分别指定权重、专属缓存和执行计划。
 - `--dram-mib auto|N` 默认 `auto`，`--ssd-mib auto|N` 默认 `0`。容量为 TP4 合计，0 禁用对应层。单独传 `--ssd-dir` 不会开启 SSD。`usage.prompt_tokens_details.cached_tokens` 汇总真正跳过的前缀，不区分来源。分层命中、容量和未完成换出见 [KV 缓存池指标](kv_pool.md#指标)。
 - `--pages 6849` 设置每卡共享逻辑页池。`--prefix-checkpoints 16` 指定只读前缀帧数，0 或 `--no-enable-prefix-caching` 关闭前缀复用。帧数增加会占用额外 HBM。

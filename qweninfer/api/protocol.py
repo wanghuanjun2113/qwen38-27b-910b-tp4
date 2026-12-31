@@ -11,10 +11,77 @@ FIELDS = frozenset(
     "chat_template_kwargs add_generation_prompt enable_reasoning_parser include_reasoning "
     "max_tokens max_completion_tokens temperature top_k topK top_p topP seed n "
     "presence_penalty frequency_penalty response_format structured_outputs "
-    "thinking_token_budget reasoning_effort "
+    "enable_thinking thinking_token_budget reasoning_effort "
     "stream stream_options stop ignore_eos cache_salt logprobs top_logprobs "
     "skip_special_tokens".split()
 )
+
+
+TEMPLATE_FLAGS = frozenset(("enable_thinking", "preserve_thinking", "add_vision_id"))
+TEMPLATE_FIELDS = TEMPLATE_FLAGS | {"reasoning_effort"}
+
+
+def remove_unknown_fields(body):
+    """Strip only option names on the freshly decoded request, never schema or user data."""
+    if not isinstance(body, dict):
+        return []
+    ignored = []
+
+    def strip(obj, keys, prefix=""):
+        if isinstance(obj, dict):
+            for key in obj.keys() - keys:
+                del obj[key]
+                ignored.append(prefix + key[:128])
+
+    strip(body, FIELDS)
+    strip(body.get("chat_template_kwargs"), TEMPLATE_FIELDS, "chat_template_kwargs.")
+    strip(body.get("stream_options"), {"include_usage"}, "stream_options.")
+    if "structured_outputs" in body:
+        strip(body["structured_outputs"], {"json"}, "structured_outputs.")
+    fmt = body.get("response_format")
+    if isinstance(fmt, dict):
+        strip(fmt, {"type", "json_schema"}, "response_format.")
+        strip(
+            fmt.get("json_schema"),
+            {"name", "description", "strict", "schema"},
+            "response_format.json_schema.",
+        )
+    tools = body.get("tools")
+    if isinstance(tools, list) and len(tools) <= 128:
+        for i, tool in enumerate(tools):
+            if isinstance(tool, dict):
+                prefix = f"tools[{i}]."
+                strip(tool, {"type", "function", "custom"}, prefix)
+                strip(
+                    tool.get("function"),
+                    {"name", "description", "parameters", "strict"},
+                    prefix + "function.",
+                )
+                strip(
+                    tool.get("custom"),
+                    {"name", "description", "format"},
+                    prefix + "custom.",
+                )
+                custom = tool.get("custom")
+                if isinstance(custom, dict):
+                    strip(custom.get("format"), {"type"}, prefix + "custom.format.")
+
+    def selector(tool, prefix):
+        if isinstance(tool, dict):
+            strip(tool, {"type", "function", "custom", "allowed_tools"}, prefix)
+            for key in ("function", "custom"):
+                strip(tool.get(key), {"name"}, prefix + key + ".")
+
+    choice = body.get("tool_choice")
+    if isinstance(choice, dict):
+        selector(choice, "tool_choice.")
+        allowed = choice.get("allowed_tools")
+        if isinstance(allowed, dict):
+            strip(allowed, {"mode", "tools"}, "tool_choice.allowed_tools.")
+            if isinstance(allowed.get("tools"), list):
+                for i, item in enumerate(allowed["tools"]):
+                    selector(item, f"tool_choice.allowed_tools.tools[{i}].")
+    return ignored
 
 
 def tenant_keys(path):
@@ -51,14 +118,21 @@ EFFORT = {
 
 
 def chat_options(body):
-    """Translate the wire-level effort to the three modes in the Qwen template."""
+    """Resolve explicit request controls before applying the server default."""
     effort = body.get("reasoning_effort")
-    if effort is None:
-        return body
-    if not isinstance(effort, str) or effort not in EFFORT:
+    if effort is not None and (not isinstance(effort, str) or effort not in EFFORT):
         raise ValueError("unsupported reasoning_effort")
-    level = EFFORT[effort]
+    if effort is None and "enable_thinking" not in body:
+        return body
+    level = EFFORT.get(effort)
     options = body.get("chat_template_kwargs", {}).copy()
+    if "enable_thinking" in body:
+        options["enable_thinking"] = body["enable_thinking"]
+        if not body["enable_thinking"]:
+            options.pop("reasoning_effort", None)
+        elif level is not None:
+            options["reasoning_effort"] = level
+        return dict(body, chat_template_kwargs=options)
     if options.get("reasoning_effort", level) != level or options.get(
         "enable_thinking", level is not None
     ) != (level is not None):
@@ -72,9 +146,6 @@ def chat_options(body):
 def validate(body, path, model):
     if not isinstance(body, dict):
         raise ValueError("expected one JSON object")
-    unknown = body.keys() - FIELDS
-    if unknown:
-        raise ValueError("unsupported field " + min(unknown)[:80])
     if body.get("model", model) != model:
         raise ValueError("unknown model")
     chat = "messages" in body
@@ -89,6 +160,7 @@ def validate(body, path, model):
             "tool_choice",
             "parallel_tool_calls",
             "chat_template_kwargs",
+            "enable_thinking",
             "enable_reasoning_parser",
             "include_reasoning",
             "thinking_token_budget",
@@ -104,6 +176,7 @@ def validate(body, path, model):
         "stream",
         "ignore_eos",
         "skip_special_tokens",
+        "enable_thinking",
         "enable_reasoning_parser",
         "include_reasoning",
         "logprobs",
@@ -125,18 +198,15 @@ def validate(body, path, model):
     options = body.get("stream_options", {})
     if (
         not isinstance(options, dict)
-        or options.keys() - {"include_usage"}
         or type(options.get("include_usage", False)) is not bool
     ):
         raise ValueError("stream_options accepts only a boolean include_usage")
     if "tools" in body and not isinstance(body["tools"], list):
         raise ValueError("tools must be a list")
     template = body.get("chat_template_kwargs", {})
-    flags = {"enable_thinking", "preserve_thinking", "add_vision_id"}
     if (
         not isinstance(template, dict)
-        or template.keys() - flags - {"reasoning_effort"}
-        or any(type(template[k]) is not bool for k in flags if k in template)
+        or any(type(template[k]) is not bool for k in TEMPLATE_FLAGS if k in template)
         or template.get("reasoning_effort", "xhigh") not in ("xhigh", "medium", "low")
     ):
         raise ValueError("invalid or unsupported chat_template_kwargs")

@@ -136,6 +136,7 @@ def cases():
                 max_tokens=400,
                 max_completion_tokens=n,
                 thinking_token_budget=30,
+                chat_template_kwargs={"enable_thinking": True},
                 include_reasoning=False,
             ),
         )

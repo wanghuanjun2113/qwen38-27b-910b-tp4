@@ -37,7 +37,7 @@ tail -1 "$OUT/adversarial.jsonl"
 tail -1 "$OUT/reasoning_edges.jsonl"
 "$python" -Bu tests/integration/reasoning_markdown.py
 for suite in negative scheduler; do
-    "$python" -Bu "tests/integration/regression/$suite.py" > "$OUT/$suite.jsonl"
+    QWENINFER_HOME="$OUT" "$python" -Bu "tests/integration/regression/$suite.py" > "$OUT/$suite.jsonl"
 done
 "$python" -B - <<'PY'
 import json, os

@@ -2,13 +2,15 @@
 
 面向 **Qwen3.8-27B W8A8 和昇腾 910B4 TP4** 的推理框架。采用动态 INT8 权重和 BF16 KV，提供 OpenAI 风格的 Chat Completions 与文本补全接口。支持投机解码、HBM / DRAM / SSD 三级前缀缓存、Top-K / Top-P / Temperature、采样惩罚、JSON Schema 约束、思考预算、图文输入和工具调用。
 
-[特性列表](#特性列表) · [性能对比](#与-vllm-ascend-的性能对比) · [环境与依赖](#环境与依赖) · [安装与配置](docs/installation.md) · [KV 缓存池](docs/kv_pool.md) · [架构](docs/architecture.md) · [API](docs/api.md) · [生成控制](docs/generation.md) · [推理解析](docs/reasoning.md) · [工具调用](docs/tool_calling.md) · [算子](operators/README.md) · [测试与性能](docs/performance.md) · [更新记录](CHANGELOG.md)
+[特性列表](#特性列表) · [性能对比](#与-vllm-ascend-的性能对比) · [环境与依赖](#环境与依赖) · [安装与配置](docs/installation.md) · [KV 缓存池](docs/kv_pool.md) · [架构](docs/architecture.md) · [API](docs/api.md) · [思考开关](#思考开关) · [生成控制](docs/generation.md) · [推理解析](docs/reasoning.md) · [工具调用](docs/tool_calling.md) · [算子](operators/README.md) · [测试与性能](docs/performance.md) · [更新记录](CHANGELOG.md)
 
 ## 快速开始
 
+**聊天默认关闭思考。** 单次请求可在 `messages` 同级传 `"enable_thinking":true` 开启，也可以用 `./start.sh --enable-thinking` 改变服务默认值。详见[思考开关](#思考开关)。
+
 **`./start.sh` 默认开启可信单租户模式和跨请求前缀缓存。** 仅在所有调用方属于同一信任域时使用该默认值。多租户请传 `--tenant-keys /secure/tenants.json`。不需要共享可用 `--no-single-tenant`，详见[隔离选项](docs/installation.md#隔离选项)。
 
-确认[环境与依赖](#环境与依赖)后，使用完整 Git 克隆。默认安装复用已校验的 ABI 57 算子和图像库，在固定镜像中编译当前源码的 `core.so` 与 `plan.so`。升级请使用新的 `QWENINFER_HOME`，旧版运行库缺少缓存传输入口。
+确认[环境与依赖](#环境与依赖)后，使用完整 Git 克隆。默认安装复用已校验的 ABI 57 算子和图像库，在固定镜像中编译当前源码的 `core.so` 与 `plan.so`。升级时请使用新的 `QWENINFER_HOME` 重新安装，保证启动脚本和容器里的 Python 入口配套。
 
 ```bash
 git clone https://github.com/wanghuanjun2113/qwen38-27b-910b-tp4.git
@@ -27,10 +29,39 @@ cd qwen38-27b-910b-tp4
 curl -fsS http://127.0.0.1:19094/health
 curl -fsS http://127.0.0.1:19094/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"qwen3.6","messages":[{"role":"user","content":"你好"}],"max_tokens":128,"chat_template_kwargs":{"enable_thinking":false}}'
+  -d '{"model":"qwen3.6","messages":[{"role":"user","content":"你好"}],"max_tokens":128}'
 ```
 
 服务只监听回环地址。在独立测试机可运行 `python3 benchmarks/prefix_ttft.py` 核对 2K 和 8K 两次请求的首字时延和命中量。[复现步骤](docs/installation.md#复现推理配置)包含 0–3 卡示例。停止当前实例请在仓库根目录使用相同的 `QWENINFER_HOME` 执行 `./stop.sh`。
+
+## 思考开关
+
+`./start.sh` 和 `python3 -m qweninfer` 都支持以下启动选项。普通聊天、图文对话、工具调用和 JSON 约束共用服务默认值。请求中的显式设置仅对当前调用生效，不影响并发或后续请求。
+
+| 启动方式 | 请求未指定 | 请求 `"enable_thinking":true` | 请求 `"enable_thinking":false` |
+|---|---|---|---|
+| `./start.sh` | 关闭 | 开启 | 关闭 |
+| `./start.sh --enable-thinking` | 开启 | 开启 | 关闭 |
+| `./start.sh --no-enable-thinking` | 关闭 | 开启 | 关闭 |
+
+默认服务上，只让一条请求思考并将思考与正文分开返回。
+
+```bash
+curl -fsS http://127.0.0.1:19094/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"qwen3.6","messages":[{"role":"user","content":"计算 17+25，只回复数字。"}],"enable_thinking":true,"thinking_token_budget":64,"include_reasoning":true,"max_completion_tokens":128}'
+```
+
+- 顶层 `enable_thinking` 是自定义布尔参数，优先级最高。使用 OpenAI Python SDK 时可传 `extra_body={"enable_thinking": True}`。流式与非流式均支持。
+- 仍支持 `chat_template_kwargs.enable_thinking` 和 `reasoning_effort`。省略顶层开关时，`"reasoning_effort":"none"` 关闭思考，`"reasoning_effort":"low"` 等正向强度开启思考，原有冲突检查继续生效。详见[请求优先顺序](docs/reasoning.md#是否生成思考)。
+- 只设置 `thinking_token_budget`、`enable_reasoning_parser` 或 `include_reasoning` 不会开启思考。已有思考时，`include_reasoning=false` 只隐藏输出，仍会消耗生成预算。
+- `/tokenize` 和聊天使用相同模板，`/v1/completions` 的文本补全不受影响。宿主机可设置 `ENABLE_THINKING=1`，命令行开关优先于环境变量。升级后如要保持旧版普通对话的默认思考，请用 `--enable-thinking`，并按需对工具或 JSON 请求显式关闭。
+
+## 未知参数与日志
+
+对于其余部分合法的请求，服务会忽略未知字段并继续推理。在 `$QWENINFER_HOME/logs/unsupported-params.log` 记录 ERROR 级别的时间、接口路径和字段名，省略参数值、消息正文和认证头。单个文件上限 **100 MiB**，最多保留 **3 个文件**，包括当前文件、`.1` 和 `.2`。日志写入失败不阻断请求。
+
+已支持字段的类型、取值或组合非法时仍返回 HTTP 400。例如 `"enable_thinking":"false"` 不是合法布尔值。详见[日志规则](docs/api.md#未知参数与日志)。
 
 ## 特性列表
 
@@ -57,16 +88,17 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 | | LoRA 适配器 | ![暂不支持][no] | 不支持按请求加载或切换适配器 |
 | [生成](docs/generation.md) | 贪心与随机采样 | ![支持][yes] | `temperature`、`top_k`、`top_p`、`seed` |
 | | 出现惩罚与频率惩罚 | ![支持][yes] | `presence_penalty`、`frequency_penalty`，取值均为 −2 到 2 |
-| | 重复惩罚与词元偏置 | ![暂不支持][no] | `repetition_penalty`、`logit_bias` |
+| | 重复惩罚与词元偏置 | ![暂不支持][no] | `repetition_penalty`、`logit_bias` 记录并忽略 |
 | | 总输出上限 | ![支持][yes] | `max_completion_tokens` 优先于 `max_tokens`，思考和正文共用预算 |
 | | 停止字符串 | ![支持][yes] | `stop` 接受字符串或列表，不与 JSON 正文约束组合 |
-| | 指定停止 token ID | ![暂不支持][no] | 不接受 `stop_token_ids` |
+| | 指定停止 token ID | ![暂不支持][no] | `stop_token_ids` 记录并忽略 |
 | | 单 token 对数概率 | ![支持][yes] | `logprobs` 仅限非流式且输出上限为 1，`top_logprobs` 可取 1–20 |
 | | 多 token 与提示词概率 | ![暂不支持][no] | 不返回逐步生成分数或 `prompt_logprobs` |
 | | 多候选采样与束搜索 | ![暂不支持][no] | 每个请求仅支持 `n=1` |
 | | JSON Schema 约束解码 | ![支持][yes] | `response_format` 或 `structured_outputs.json`，限 llguidance 子集 |
 | | 正则、选项与文法约束 | ![暂不支持][no] | 不提供独立的 `regex`、`choice` 或 `grammar` 模式 |
 | [交互](docs/reasoning.md) | 思考解析与显隐 | ![支持][yes] | `include_reasoning` 控制显隐，兼容 `reasoning` 和 `reasoning_content` |
+| | [服务与请求级思考开关](#思考开关) | ![支持][yes] | 默认关闭，请求优先。支持流式、非流式、逐词与投机解码 |
 | | 思考预算与推理强度 | ![支持][yes] | `thinking_token_budget` 限制长度，`reasoning_effort` 调节强度 |
 | | [工具调用](docs/tool_calling.md) | ![支持][yes] | 支持 `tool_choice`、并行与多轮调用，同轮不能约束 JSON 正文 |
 | | [单图与多图输入](docs/api.md#直接调用) | ![支持][yes] | 支持图片数据 URI 和授权目录下的本地图片，不抓取远程图片 |
@@ -85,7 +117,7 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 
 ## 与 vLLM-Ascend 的性能对比
 
-以下是引入 DRAM 和 SSD 前的历史数据。复现该存储配置需加 `--dram-mib 0 --ssd-mib 0`。启用主机缓存时，运行内存会随前缀换出而增长，表中内存峰值不适用于已填充的缓存池。
+以下是引入 DRAM 和 SSD 前的历史数据。复现该存储配置需加 `--dram-mib 0 --ssd-mib 0`。比较时还须保持思考模板一致，旧版普通聊天省略开关时可用新版 `--enable-thinking` 对齐。启用主机缓存时，运行内存会随前缀换出而增长，表中内存峰值不适用于已填充的缓存池。
 
 在同一台配备 4 张 Ascend 910B4 的服务器上，QwenInfer 的单卡输出吞吐为 vLLM-Ascend 基线的 **2.22–3.18 倍**。按平均时延降低至少 60% 的目标，首词时延（TTFT）有 6/7 档达标，后续每个输出 token 的平均时延（TPOT）有 2/7 档达标。两项同时达标的两档均为 2048 个输入 token，并发分别为 4 和 16。
 
@@ -131,7 +163,7 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 
 ## 推理内容与正文分离
 
-聊天请求顶层设置 `enable_reasoning_parser=true`，从 `reasoning` 或 `reasoning_content` 读取相同的思考内容，`content` 只返回正文。设置 `include_reasoning=false` 隐藏思考。普通聊天未设置新的生成控制项时保留旧版响应。支持流式增量、投机解码和多轮工具调用。模型是否生成思考仍由 `chat_template_kwargs.enable_thinking` 控制。
+生成思考时，聊天请求顶层设置 `enable_reasoning_parser=true` 可从 `reasoning` 或 `reasoning_content` 读取相同的思考内容，`content` 只返回正文。设置 `include_reasoning=false` 隐藏思考。支持流式增量、投机解码和多轮工具调用。是否实际生成思考见[思考开关](#思考开关)。
 
 [请求参数与示例](docs/reasoning.md) · [Python 客户端](examples/reasoning.py)
 

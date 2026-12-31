@@ -19,6 +19,11 @@ args=(--model "$model" --cache "$cache" --port "$PORT" --pages "$PAGES"
       --queue-timeout "$QUEUE_TIMEOUT" --max-inflight "$MAX_INFLIGHT" --health-timeout "$HEALTH_TIMEOUT")
 if [[ $SSD_MIB != 0 ]];then args+=(--ssd-dir "$SSD_DIR");fi
 if [[ $EAGER == 1 ]];then args+=(--eager);fi
+if [[ $ENABLE_THINKING == 1 ]]; then
+    args+=(--enable-thinking)
+else
+    args+=(--no-enable-thinking)
+fi
 if [[ $SINGLE_TENANT == 1 ]];then args+=(--single-tenant);fi
 if [[ -n ${TENANT_KEYS:-} ]];then args+=(--tenant-keys "$TENANT_KEYS");fi
 if [[ -n ${MEDIA_ROOT:-} ]];then args+=(--media-root "$MEDIA_ROOT");fi

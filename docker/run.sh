@@ -12,6 +12,7 @@ args=(--rm --network host --name "$name" --label "qweninfer.data=$data"
       -v /etc/ascend_install.info:/etc/ascend_install.info:ro -v /etc/hccn.conf:/etc/hccn.conf:ro
       -e QWENINFER_HOME=/data -e MODEL_DIR="$model" -e PORT="$PORT" -e PAGES="$PAGES"
       -e WIDTH="$WIDTH" -e CHUNK="$CHUNK" -e PREFIX_CHECKPOINTS="$PREFIX_CHECKPOINTS" -e EAGER="$EAGER"
+      -e ENABLE_THINKING="$ENABLE_THINKING"
       -e MAX_INFLIGHT="$MAX_INFLIGHT" -e HEALTH_TIMEOUT="$HEALTH_TIMEOUT"
       -e WRITE_TIMEOUT="$WRITE_TIMEOUT" -e MAX_PENDING_CHUNKS="$MAX_PENDING_CHUNKS"
       -e QUEUE_TIMEOUT="$QUEUE_TIMEOUT" -e SINGLE_TENANT="$SINGLE_TENANT"
@@ -64,5 +65,5 @@ if [[ $SSD_MIB != 0 ]]; then
 fi
 args+=(-e DRAM_MIB="$DRAM_MIB" -e SSD_MIB="$SSD_MIB")
 echo "实例 $name · TP4 $DEVICES · 端口 $PORT · KV 页 $PAGES"
-echo "$access · 前缀检查点 $PREFIX_CHECKPOINTS · 验证宽度 $WIDTH · 预填充块 $CHUNK · EAGER=$EAGER"
+echo "$access · 前缀检查点 $PREFIX_CHECKPOINTS · 验证宽度 $WIDTH · 预填充块 $CHUNK · EAGER=$EAGER · ENABLE_THINKING=$ENABLE_THINKING"
 docker run "${args[@]}" -w /engine --entrypoint /bin/bash "$image" /scripts/serve.sh

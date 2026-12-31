@@ -44,6 +44,12 @@ def main():
     parser.add_argument("--chunk", type=int, default=18432)
     parser.add_argument("--media-root", type=Path)
     parser.add_argument("--eager", action="store_true")
+    parser.add_argument(
+        "--enable-thinking",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="default chat thinking mode (off unless enabled, request overrides win)",
+    )
     parser.add_argument("--prime", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument(
         "--trace", action="store_true", help="log per-step timing and counts"

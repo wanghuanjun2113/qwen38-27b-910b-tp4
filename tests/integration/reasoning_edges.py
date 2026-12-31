@@ -79,7 +79,7 @@ def fixtures():
     on = {"chat_template_kwargs": {"enable_thinking": True}}
     tools = {**on, "tools": TOOLS}
     serial = {**tools, "parallel_tool_calls": False}
-    rawtools = {"tools": TOOLS}
+    rawtools = {**off, "tools": TOOLS}
     # Nested markers must not resume content or activate tools until the
     # outermost close. Leading duplicate opening tags are tested separately.
     for split in (False, True):
@@ -718,7 +718,8 @@ async def mixed(client, service, front, backend):
 
 
 async def run_width(front, width):
-    opts = SimpleNamespace(pages=1025, width=width, chunk=4096)
+    # These recorded spans start inside an open thought unless the fixture opts out.
+    opts = SimpleNamespace(pages=1025, width=width, chunk=4096, enable_thinking=True)
     backend = Replay()
     service = Service(opts, backend, front)
 

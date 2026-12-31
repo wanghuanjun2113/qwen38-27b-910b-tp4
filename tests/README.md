@@ -19,6 +19,8 @@ python3 tests/integration/reasoning_live.py --width 32
 python3 tests/integration/rounds.py
 ```
 
+[思考开关测试](integration/thinking_modes.py)会在本地服务上检查普通聊天、工具及 JSON 模板、错误参数和并发流式/非流式生成。用 `./start.sh` 或 `./start.sh --no-enable-thinking` 启动时执行 `python3 tests/integration/thinking_modes.py --port 19094`。用 `./start.sh --enable-thinking` 启动时给测试命令加 `--expect-thinking`。用例分别检查自然结束和 16 个 token 的思考上限，核对流式与非流式结果，不打印思考原文。
+
 [思考通道回归](integration/reasoning_live.py) 以 OpenAI SDK 核对分离、隐藏、显式禁用、长度截断、混合批次及工具调用。启动逐词服务后改用 `--width 1` 记录配置。扩展离线测试还包含[已验证片段切分与异常标签检查](integration/reasoning_edges.py)及 [Markdown 代码边界](integration/reasoning_markdown.py)。验证脚本仅记录模型思考内容的长度与摘要。
 
 ## 生成控制和连接回收

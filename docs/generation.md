@@ -41,22 +41,23 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 | 请求顶层字段 | 行为 |
 |---|---|
 | `max_completion_tokens` | 本次生成总上限，正整数，优先于 `max_tokens`。未设置时默认不超过 1,024 和剩余上下文。输入加上限最多 131,072。思考、闭合标记、正文、工具调用和实际生成的 EOS 共用预算 |
-| `thinking_token_budget` | 聊天中允许生成的思考 token 数。省略、`null` 或 `-1` 表示不限。预算耗尽时强制下一个 token 为 `</think>`，然后继续生成正文。闭合标记占用总预算。分配过小的总上限仍会截断 |
-| `reasoning_effort` | `none` 关闭思考。按当前权重模板，`minimal` 与 `low` 使用 low，`medium` 使用 medium，`high`、`xhigh` 与 `max` 使用 xhigh。与 `chat_template_kwargs` 中已指定的开关或强度冲突时返回 400 |
-| `include_reasoning` | `false` 隐藏思考。模型仍会生成并消耗相应预算。`true` 配合解析会同时返回相同的 `reasoning` 和 `reasoning_content`，选择一个读取即可 |
+| `enable_thinking` | 自定义布尔字段，和 `messages` 同级，直接控制当前请求的思考开关。优先于推理强度和模板开关 |
+| `thinking_token_budget` | 聊天中允许生成的思考 token 数。省略、`null` 或 `-1` 表示不限。预算耗尽时强制下一个 token 为 `</think>`，然后继续生成正文。闭合标记占用总预算。过短的思考预算可能打断推理并影响正文格式。只需直接回答时请关闭思考 |
+| `reasoning_effort` | `none` 关闭思考。按当前权重模板，`minimal` 与 `low` 使用 low，`medium` 使用 medium，`high`、`xhigh` 与 `max` 使用 xhigh。未设顶层 `enable_thinking` 时，与 `chat_template_kwargs` 中已指定的开关或强度冲突会返回 400 |
+| `include_reasoning` | `false` 隐藏思考，已经启用的思考仍消耗相应预算。`true` 配合解析会同时返回相同的 `reasoning` 和 `reasoning_content`，选择一个读取即可 |
 | `presence_penalty` | 范围 [−2, 2]，默认 0。对已经生成过的每种 token 扣除一次指定分值 |
 | `frequency_penalty` | 范围 [−2, 2]，默认 0。按照该 token 先前生成的次数扣分。负数鼓励重复 |
 
 `thinking_token_budget=0` 在已开启思考的模板中立即生成闭合标记。若希望从模板开始就关闭思考，可直接用 `reasoning_effort="none"`。对指定有限预算或启用 JSON 约束的聊天请求，`usage.completion_tokens_details.reasoning_tokens` 给出思考 token 数，不重复计入 `completion_tokens`。隐藏思考、有限思考预算均不能与 `logprobs=true` 同时使用。
 
-普通聊天保留旧版默认输出。指定顶层推理强度或有限思考预算时默认开启解析，可用 `enable_reasoning_parser=false` 请求旧格式。显式隐藏总是优先。JSON 约束保持 `content` 为最终 JSON，禁用解析时思考不会混入正文。其他组合见[推理解析](reasoning.md)。
+普通聊天默认关闭思考，`--enable-thinking` 可以改变默认值。仅设置预算不会改变思考开关。指定顶层推理强度或有限思考预算时默认开启解析，可用 `enable_reasoning_parser=false` 请求旧格式。显式隐藏总是优先。JSON 约束保持 `content` 为最终 JSON，禁用解析时思考不会混入正文。其他组合见[推理解析](reasoning.md)。
 
 ## 支持的结构化输出
 
 - `response_format.type=json_schema` 接受上例的对象，名称由 1–64 个英文字母、数字、下划线和短横线组成。`strict` 可以省略，若提供必须是布尔值。两种模式都按所给 Schema 约束生成。要求精确字段集合时应显式声明 `required` 和 `additionalProperties: false`。
 - `structured_outputs={"json": schema}` 接受同一份 Schema 对象或其 JSON 字符串。两种入口只能选一个。`response_format={"type":"json_object"}` 限制根类型为对象。`{"type":"text"}` 不启用约束。
 - 支持对象、数组、枚举、常量、数值和长度范围、支持的正则表达式、联合类型和本地 `$ref` 等。Schema 限 64 KiB，禁止外部引用。以固定镜像中 llguidance 可编译且无警告的子集为准。格式错误、不可编译或有冲突的约束返回 400，成功结束前再次校验完整 JSON。
-- JSON 聊天默认从第一个生成 token 开始约束。显式启用思考、指定正向强度或有限思考预算时，先生成思考，再约束正文。`enable_thinking=false` 可配合预算关闭思考。
+- JSON 聊天遵循[思考开关](reasoning.md#是否生成思考)。关闭时从第一个生成 token 开始约束。开启时先生成思考，再约束正文。
 - 激活的工具调用、停止词、`ignore_eos=true`、`skip_special_tokens=false`、`logprobs=true` 与 JSON 正文约束互斥。工具参数沿用[工具调用校验](tool_calling.md)。可在处理完工具结果后传 `tool_choice="none"` 并请求结构化最终回答。
 
 ## 采样与投机验证

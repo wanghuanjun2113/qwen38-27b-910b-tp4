@@ -60,6 +60,31 @@ class StartOptions(unittest.TestCase):
             ["19090", "0,1,2,3", "128-255"],
         )
 
+    def test_thinking_options(self):
+        (self.root / "docker/run.sh").write_text('echo "$ENABLE_THINKING"\n')
+        self.assertEqual(self.launch(), ["0"])
+        self.assertEqual(self.launch(ENABLE_THINKING="1"), ["1"])
+        self.assertEqual(self.launch("--enable-thinking", ENABLE_THINKING="0"), ["1"])
+        self.assertEqual(
+            self.launch("--no-enable-thinking", ENABLE_THINKING="1"), ["0"]
+        )
+        self.launch(ENABLE_THINKING="yes", valid=False)
+
+    def test_python_thinking_options(self):
+        from qweninfer.__main__ import main
+
+        for flags, want in (
+            ([], False),
+            (["--enable-thinking"], True),
+            (["--no-enable-thinking"], False),
+        ):
+            with (
+                patch.object(sys, "argv", ["qweninfer", *flags]),
+                patch("qweninfer.__main__.serve", new_callable=AsyncMock) as serve,
+            ):
+                main()
+                self.assertIs(serve.await_args.args[0].enable_thinking, want)
+
     def test_pool_options(self):
         (self.root / "docker/run.sh").write_text(
             'echo "$DRAM_MIB $SSD_MIB ${SSD_DIR:-default}"\n'

@@ -82,9 +82,9 @@ print(last.choices[0].message.content)
 
 ## 推理与出错边界
 
-`/tokenize` 和聊天生成共用规范化和模板。启用工具时默认关闭思考，可通过 `chat_template_kwargs.enable_thinking=true` 显式开启。未使用工具的请求保持 默认模板。关闭思考时，强制调用会用 Qwen 标记预填充调用起始部分，因此这些 token 计入 prompt_tokens 和缓存键。输出用量统计后续实际提交的 token，包含模板分隔符。服务只将已通过目标模型验证的 token 交给解析器，单调用模式在首个完整调用处切断同一批次中多余的输出。
+`/tokenize` 和聊天生成共用规范化和模板。工具请求遵循[服务默认值及请求开关](reasoning.md#是否生成思考)。可用 `chat_template_kwargs.enable_thinking` 覆盖本次调用。关闭思考时，强制调用会用 Qwen 标记预填充调用起始部分，因此这些 token 计入 prompt_tokens 和缓存键。输出用量统计后续实际提交的 token，包含模板分隔符。服务只将已通过目标模型验证的 token 交给解析器，单调用模式在首个完整调用处切断同一批次中多余的输出。
 
-接口不会执行 Markdown 围栏、行内代码及思考区里的工具示例。需要分离或隐藏思考时使用[请求级推理解析](reasoning.md)，显式启用思考请同时设置 `chat_template_kwargs.enable_thinking=true`。Qwen 原生格式以标签分隔，没有可表示任意二进制的转义协议。对于不可信内容，调用方仍须独立验证，不应仅依赖模型输出或客户端提供的身份字段。
+接口不会执行 Markdown 围栏、行内代码及思考区里的工具示例。需要分离或隐藏思考时使用[请求级推理解析](reasoning.md)，需要生成思考可使用 `reasoning_effort="low"`。Qwen 原生格式以标签分隔，没有可表示任意二进制的转义协议。对于不可信内容，调用方仍须独立验证，不应仅依赖模型输出或客户端提供的身份字段。
 
 | 情形 | 结果 |
 |---|---|

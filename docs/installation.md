@@ -20,13 +20,13 @@ export QWENINFER_HOME=/data/qweninfer
 
 ### 离线包安装
 
-将 `QwenInfer-910B4-kvpool.tar.gz` 和同名 `.sha256` 文件放在一起。归档含源码和经校验的 ABI 57 算子包。目标机需预先加载 [固定镜像](../docker/IMAGE)，并准备匹配的驱动和 W8A8 权重。使用新的安装目录保留旧版本，首次启动根据提示输入权重绝对路径。
+将 `QwenInfer-910B4-thinking.tar.gz` 和同名 `.sha256` 文件放在一起。归档含源码和经校验的 ABI 57 算子包。目标机需预先加载 [固定镜像](../docker/IMAGE)，并准备匹配的驱动和 W8A8 权重。使用新的安装目录保留旧版本，首次启动根据提示输入权重绝对路径。
 
 ```bash
-sha256sum -c QwenInfer-910B4-kvpool.tar.gz.sha256
-tar -xzf QwenInfer-910B4-kvpool.tar.gz
+sha256sum -c QwenInfer-910B4-thinking.tar.gz.sha256
+tar -xzf QwenInfer-910B4-thinking.tar.gz
 cd QwenInfer
-export QWENINFER_HOME="$HOME/.local/share/qweninfer-kvpool"
+export QWENINFER_HOME="$HOME/.local/share/qweninfer-thinking"
 ./install.sh --offline ./dist
 ./start.sh
 ```
@@ -60,7 +60,10 @@ export QWENINFER_HOME="$HOME/.local/share/qweninfer-kvpool"
 | `--ssd-mib` | `SSD_MIB` | `0`，默认关闭。`auto` 使用所选盘可用空间的 80%，也可传正整数 MiB |
 | `--ssd-dir` | `SSD_DIR` | 仅在开启 SSD 后选盘。默认选可用空间最大的本地 SSD，可指定宿主机绝对路径 |
 | `--eager` | `EAGER` | 0，默认启用图回放和预热。显式加此选项会关闭图回放 |
+| `--enable-thinking` / `--no-enable-thinking` | `ENABLE_THINKING` | `0`，默认关闭。设为 `1` 时开启，显式请求可覆盖 |
 | `--single-tenant` / `--no-single-tenant` | `SINGLE_TENANT` | `auto`，未提供租户密钥时开启单租户 |
+
+宿主机的思考开关按请求顶层 `enable_thinking`、其他请求控制、启动命令行、环境变量、内置默认值的顺序生效。直接使用 `python3 -m qweninfer` 时请传命令行开关。改服务默认值需重启，修改单条请求无需重启。详见[思考请求规则](reasoning.md#是否生成思考)。
 
 [DRAM 与 SSD 缓存池](kv_pool.md)以整个 TP4 实例为单位。默认只启用 DRAM 扩展，不探测或挂载 SSD 缓存目录。旧部署已设置 `SSD_MIB` 时，环境变量仍生效。启用任一层时，每卡为换出并行额外分配一个约 36.71 MiB 的临时检查点。两层都设为 0 时仅用 HBM，`--prefix-checkpoints 0` 或匿名隔离会同时关闭三级共享。
 

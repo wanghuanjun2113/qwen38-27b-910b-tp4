@@ -16,7 +16,16 @@ QwenInfer 可以把 Qwen3.8 输出的思考内容和最终回答分开。此功�
 
 两个字段仅接受 JSON 布尔值。显式隐藏优先，避免关闭解析后把思考原文回传到正文。隐藏时不输出两个思考字段，且不允许同时传 `logprobs=true`，避免从首词分数暴露内容。无思考片段时两个别名均可省略。它们表示相同的数据，客户端选择一个读取即可。
 
-`chat_template_kwargs.enable_thinking` 控制模型是否生成思考。普通聊天默认开启，启用工具时默认关闭。若要求模型不花生成预算思考，设置 `enable_thinking=false`。`include_reasoning=false` 仅隐藏思考内容，仍会消耗生成时间和 token。请求允许的总长度和 usage 统计不变，两份别名不会重复计费。
+## 是否生成思考
+
+默认关闭。`--enable-thinking` 改为默认开启，`--no-enable-thinking` 显式设为默认关闭。两个启动入口均支持，具体命令见[安装说明](installation.md#复现推理配置)。普通聊天、图文、工具和 JSON 约束按同一顺序选择模板。
+
+1. 顶层 `enable_thinking` 与 `messages` 同级，取 JSON 布尔值。它优先于服务默认值、模板开关和 `reasoning_effort`。`false` 即使同时传 `high` 也关闭，`true` 即使同时传 `none` 也开启。开启时有效的顶层正向强度优先，其次是模板内强度，最后沿用模型模板默认值。非法类型或非法强度仍返回 400。
+2. 省略顶层开关时，客户端可用顶层 `reasoning_effort`。`none` 关闭，`minimal`、`low`、`medium`、`high`、`xhigh`、`max` 开启。与显式模板参数冲突时返回 HTTP 400。
+3. 未指定顶层开关或顶层强度时，模板内 `chat_template_kwargs.enable_thinking` 的布尔值优先。仅在模板内指定合法强度 `reasoning_effort`（`low`、`medium`、`xhigh`）也会启用思考。模板内有明确的 `enable_thinking=false` 时保持关闭。
+4. 以上均未指定时使用服务启动值。只设思考预算、解析或可见性时仍使用这个默认值。`include_reasoning=false` 隐藏已生成的思考，仍消耗生成时间和 token。要关闭生成本身可用 `"reasoning_effort":"none"`。
+
+[协议解析](../qweninfer/api/protocol.py)先处理请求级覆盖，[请求处理](../qweninfer/api/server.py)再在渲染前补齐服务默认值，`/tokenize` 和聊天请求使用相同结果。请求覆盖只对当前调用生效。
 
 ## 非流式
 
