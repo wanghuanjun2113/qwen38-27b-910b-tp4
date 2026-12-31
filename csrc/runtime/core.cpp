@@ -96,7 +96,8 @@ struct PrefixTransfer {
                     move(kv + pages[i] * plane, (j - i) * plane);
                     i = j;
                 }
-        check_prefix(host + s.rank * stride, stride, checks + s.rank * 4);
+        if (checks)
+            check_prefix(host + s.rank * stride, stride, checks + s.rank * 4);
     }
 };
 
@@ -509,6 +510,72 @@ extern "C" int transfer_prefix(int restore, int frame, const int *pages, int cou
         }
     }
     return 0;
+}
+
+// One private HBM destination and a read-only DRAM record. The caller owns
+// every mapping and page ID through the parallel barrier below.
+struct DramSpan {
+    Mem data;
+    size_t bytes;
+    uint32_t expected[TP * 4];
+};
+
+extern "C" int restore_dram(int frame, const int *pages, int count, const DramSpan *spans,
+                            int n, uint64_t *copy_us) {
+    if (!group || !pages || !spans || !copy_us || frame < 1 || frame > group->frame_count ||
+        count < 1 || count > Table || n < 2 || n > count + 1 ||
+        !spans[0].data || spans[0].bytes != ((TP * FrameBytes + 4095) & ~size_t(4095)))
+        return -1;
+    for (int i = 0; i < count; ++i)
+        if (pages[i] < 0 || pages[i] >= group->page_count)
+            return -1;
+    PrefixTransfer plan[Table + 1];
+    plan[0] = {frame, 0, nullptr, spans[0].data, FrameBytes, true, nullptr};
+    int at = 0;
+    for (int i = 1; i < n; ++i) {
+        const auto &span = spans[i];
+        constexpr size_t page = TP * PrefixPageBytes;
+        if (!span.data || !span.bytes || span.bytes % page || span.bytes / page > size_t(count - at))
+            return -1;
+        int length = int(span.bytes / page);
+        plan[i] = {0, length, pages + at, span.data, span.bytes / TP, true, nullptr};
+        at += length;
+    }
+    if (at != count)
+        return -1;
+
+    // Submit each rank once for the entire record. Independent workers check
+    // the original four CRC32C lanes for every rank of every span in parallel
+    // with the transfers. No partially checked data can be published.
+    int damaged = 0;
+    double start[TP], end[TP];
+    int threads = TP + std::min(16, n * TP);
+    #pragma omp parallel for num_threads(threads) schedule(dynamic, 1) reduction(|:damaged)
+    for (int task = 0; task < (n + 1) * TP; ++task) {
+        int rank = task % TP;
+        if (task < TP) {
+            try {
+                TRY(aclrtSetCurrentContext(group->contexts[rank]));
+                start[rank] = now();
+                for (int i = 0; i < n; ++i)
+                    plan[i].run(*group->states[rank]);
+                end[rank] = now();
+            } catch (const std::exception &err) {
+                fprintf(stderr, "fatal DRAM restore on rank %d: %s\n", rank, err.what());
+                fflush(nullptr);
+                fatal(71);
+            }
+        } else {
+            int i = task / TP - 1;
+            const auto &p = plan[i];
+            uint32_t actual[4];
+            check_prefix(p.host + rank * p.stride, p.stride, actual);
+            damaged |= memcmp(actual, spans[i].expected + 4 * rank, sizeof(actual)) != 0;
+        }
+    }
+    *copy_us = uint64_t(1e6 * (*std::max_element(end, end + TP) -
+                              *std::min_element(start, start + TP)));
+    return damaged;
 }
 
 extern "C" void watch_failures(int fd) { failure_fd.store(fd); }

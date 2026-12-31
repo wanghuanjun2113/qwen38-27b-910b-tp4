@@ -2,7 +2,8 @@
 
 ## 未发布
 
-- 新增[DRAM 和本地 SSD 前缀缓存池](docs/kv_pool.md)，默认上限为启动时可用 DRAM 的 70% 和可用空间最大 SSD 的 80%，按需分配。支持单独关闭、手工限额和指定宿主目录。升级请用新 `QWENINFER_HOME` 运行 `./install.sh` 重建 `core.so`。
+- 新增[DRAM 和本地 SSD 前缀缓存池](docs/kv_pool.md)，默认只启用 DRAM 扩展，上限为启动时可用内存的 70%。SSD 默认关闭。需要沿用 78006217 的两级自动配置时，加 `--ssd-mib auto` 或设 `SSD_MIB=auto`。支持单独关闭、手工限额和指定宿主目录。升级请用新 `QWENINFER_HOME` 运行 `./install.sh` 重建 `core.so`。
+- DRAM 恢复改为一次提交，四卡拷贝与逐段完整性校验并行。保留已校验的 DRAM 副本到容量淘汰或重置，避免在首字路径释放大块映射。新增 `engine:kv_pool_dram_copy_us_total` 便于核对实际拷贝时间。
 - `./start.sh` 默认开启可信单租户和跨请求前缀缓存。多租户请配置 `--tenant-keys`，需要原匿名隔离行为请传 `--no-single-tenant`。新增[启动参数与复现步骤](docs/installation.md#复现推理配置)。
 - 安装时并行构建主机运行库和前向计划。默认及离线重复安装在核验输入和产物一致后复用已安装文件。
 

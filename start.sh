@@ -6,8 +6,9 @@ Usage: ./start.sh [--model /absolute/path] [--devices 4,5,6,7] [--port N]
                   [--single-tenant | --no-single-tenant | --tenant-keys FILE]
                   [--pages N] [--width N] [--chunk N] [--prefix-checkpoints N] [--eager]
                   [--dram-mib auto|N] [--ssd-mib auto|N] [--ssd-dir /absolute/path]
-The TP4 prefix pool grows on demand. Auto uses 70% of available DRAM and
-80% of free space on the largest available SSD. Set both to 0 for HBM only.
+The TP4 prefix pool uses available DRAM on demand (default: auto, 70%).
+SSD is off by default. Use --ssd-mib auto for 80% of the largest free SSD
+or specify a size in MiB. Use --dram-mib 0 --ssd-mib 0 for HBM only.
 Default: trusted single tenant, prefix sharing on, 6849 pages, 16 checkpoints,
          width 32, chunk 18432, graph replay with warm-up.
 Use --tenant-keys for separate tenants or --no-single-tenant for anonymous isolation.

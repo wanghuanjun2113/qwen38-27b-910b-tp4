@@ -28,6 +28,14 @@ VOCAB = 248320
 I = ct.c_int
 
 
+class DramSpan(ct.Structure):
+    _fields_ = [
+        ("data", ct.c_void_p),
+        ("size", ct.c_size_t),
+        ("expected", ct.c_ubyte * 64),
+    ]
+
+
 class Draw(ct.Structure):
     _fields_ = [
         ("temperature", ct.c_double),
@@ -143,6 +151,10 @@ class Runtime:
             ct.POINTER(ct.c_uint32),
         ]
         self.lib.transfer_prefix.restype = I
+        self.lib.restore_dram.argtypes = [
+            I, ct.POINTER(I), I, ct.POINTER(DramSpan), I, ct.POINTER(ct.c_uint64)
+        ]
+        self.lib.restore_dram.restype = I
         self.lib.execute.argtypes = [
             ct.POINTER(Input),
             ct.POINTER(I),
@@ -182,6 +194,23 @@ class Runtime:
         ):
             raise RuntimeError("invalid native prefix transfer")
         return bytes(checks)
+
+    def restore_dram(self, frame, pages, chunks):
+        ids = (I * len(pages))(*pages)
+        spans = (DramSpan * len(chunks))()
+        for span, (data, checksum) in zip(spans, chunks, strict=True):
+            span.data = ct.addressof(ct.c_char.from_buffer(data))
+            span.size = len(data)
+            if len(checksum) != len(span.expected):
+                raise OSError("invalid DRAM checksum length")
+            span.expected[:] = checksum
+        elapsed = ct.c_uint64()
+        status = self.lib.restore_dram(
+            frame, ids, len(ids), spans, len(spans), ct.byref(elapsed)
+        )
+        if status:
+            raise OSError("invalid DRAM snapshot" if status < 0 else "damaged DRAM prefix")
+        return elapsed.value
 
     def watch_failures(self, fd):
         self.lib.watch_failures(fd)

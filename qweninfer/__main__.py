@@ -34,8 +34,8 @@ def main():
     parser.add_argument(
         "--ssd-mib",
         type=limit,
-        default=AUTO,
-        help="TP-wide SSD prefix budget in MiB, auto=80%% of available space, 0 disables",
+        default=0,
+        help="TP-wide SSD prefix budget in MiB, disabled by default, auto=80%% of available space",
     )
     parser.add_argument(
         "--ssd-dir", type=Path, help="local directory for anonymous SSD cache files"

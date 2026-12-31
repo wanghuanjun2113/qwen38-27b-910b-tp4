@@ -120,7 +120,7 @@ curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
 宿主机脚本的参数和环境变量见[启动配置](installation.md#复现推理配置)。以下是容器内直接启动 Python 模块时的参数，完整列表可执行 `python3 -m qweninfer --help`。
 
 - `--model`、`--cache`、`--plan` 分别指定权重、专属缓存和执行计划。
-- `--dram-mib auto|N` 和 `--ssd-mib auto|N` 指定 TP4 共享容量，0 禁用对应层。`--ssd-dir` 指定 SSD 目录。`usage.prompt_tokens_details.cached_tokens` 汇总真正跳过的前缀，不区分来源。分层命中、容量和未完成换出见 [KV 缓存池指标](kv_pool.md#指标)。
+- `--dram-mib auto|N` 默认 `auto`，`--ssd-mib auto|N` 默认 `0`。容量为 TP4 合计，0 禁用对应层。单独传 `--ssd-dir` 不会开启 SSD。`usage.prompt_tokens_details.cached_tokens` 汇总真正跳过的前缀，不区分来源。分层命中、容量和未完成换出见 [KV 缓存池指标](kv_pool.md#指标)。
 - `--pages 6849` 设置每卡共享逻辑页池。`--prefix-checkpoints 16` 指定只读前缀帧数，0 或 `--no-enable-prefix-caching` 关闭前缀复用。帧数增加会占用额外 HBM。
 - `--chunk 18432` 是预填充调度上限，常规整块为 16384。`--width 32` 为最大验证宽度，实际步长由 policy.py 决定。`--width 1` 逐词生成。
 - `--no-prime` 跳过 90 种常用形状的预热，`--eager` 关闭图回放。`--trace` 打印逐步骤记录，正式计时关闭。

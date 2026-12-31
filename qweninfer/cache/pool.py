@@ -352,17 +352,15 @@ class PrefixPool:
             if tier is self.ssd:
                 self._read(item, entry)
             else:
-                for segment, (chunk, checksum) in zip(
-                    self._segments(entry), item.chunks, strict=True
-                ):
-                    if self._copy(True, chunk, segment) != checksum:
-                        raise OSError("damaged DRAM prefix")
+                copied = self.native.restore_dram(entry.frame, entry.pages, item.chunks)
+                tier.count("copy_us", copied)
+                self.progress = time.monotonic()
             tier.count("hits")
             tier.count("hit_tokens", len(entry.pages) * PAGE)
             tier.count("loaded_bytes", item.size)
-            # SSD data is immutable. Retain a verified backing copy until
-            # eviction to avoid rewriting it on every HBM/DRAM round trip.
-            keep = tier is self.ssd
+            # Reuse either immutable backing until normal LRU eviction.
+            # Unmapping a long DRAM prefix here would block first-token delivery.
+            keep = True
             return True
         except (OSError, MemoryError):
             tier.count("errors")
@@ -431,6 +429,7 @@ class PrefixPool:
     def metrics(self):
         yield from self.dram.metrics()
         yield from self.ssd.metrics()
+        yield f"engine:kv_pool_dram_copy_us_total {self.counters['kv_pool_dram_copy_us']}"
         yield f"engine:kv_pool_ssd_file_limit {self.file_limit}"
         yield f"engine:kv_pool_ssd_fd_evictions_total {self.counters['kv_pool_ssd_fd_evictions']}"
         yield f"engine:kv_pool_ssd_writes_avoided_total {self.counters['kv_pool_ssd_writes_avoided']}"

@@ -51,6 +51,19 @@ class Device:
                     view[:] = self.pages[p]
         return hashlib.sha256(data).digest()
 
+    def restore_dram(self, frame, pages, chunks):
+        at = 0
+        for i, (buf, checksum) in enumerate(chunks):
+            size = len(buf) if i else BLOCK + 128
+            n = size // BLOCK if i else 0
+            with memoryview(buf)[:size] as data:
+                got = self.transfer_prefix(True,0 if i else frame, pages[at:at+n], data)
+            if got != checksum:
+                raise OSError("damaged DRAM prefix")
+            at += n
+        assert at == len(pages)
+        return 1
+
     def run(self, step):
         if step.prefill:
             r = step.rows[0]
@@ -155,6 +168,40 @@ class PoolTests(unittest.TestCase):
         )
         self.check()
         self.assertEqual(self.submit(8), 0)
+
+    def test_verified_dram_is_retained_not_duplicated(self):
+        self.pool.dram.capacity = 2 * SIZE
+        self.pool.ssd.capacity = 0
+        self.assertEqual(
+            [self.submit(i) for i in (1,2,1,2,1,2)], [0,0,384,384,384,384]
+        )
+        self.assertEqual(self.pool.dram.used,2*SIZE)
+        self.assertEqual(self.q.counters["kv_pool_dram_stores"],2)
+        self.assertEqual(self.q.counters["kv_pool_dram_copy_us"],4)
+        self.assertEqual(self.q.counters["kv_pool_dram_writes_avoided"],3)
+        self.assertIn("engine:kv_pool_dram_copy_us_total 4",self.q.metrics())
+        buffers=[buf for r in self.pool.dram.records.values() for buf,_ in r.chunks]
+        self.assertTrue(all(not b.closed for b in buffers))
+        self.submit(3)
+        self.submit(4)
+        self.assertEqual(self.submit(1),0)
+        self.assertGreater(self.q.counters["kv_pool_dram_evictions"],0)
+        self.q.prefix.clear()
+        self.assertTrue(all(b.closed for b in buffers))
+
+    def test_dram_rechecks_every_read_of_a_retained_entry(self):
+        self.pool.dram.capacity=2*self.pool.cost(35)
+        self.submit(1,35)
+        self.submit(2,35)
+        self.assertEqual(self.submit(1,35),35*PAGE)
+        self.assertEqual(self.submit(2,35),35*PAGE)
+        oldest=next(iter(self.pool.dram.records.values()))
+        buf,digest=oldest.chunks[-1]
+        oldest.chunks[-1]=(buf,digest[:-1]+bytes([digest[-1]^1]))
+        self.assertEqual(self.submit(1,35),0)
+        self.assertEqual(self.q.counters["kv_pool_dram_errors"],1)
+        self.assertTrue(buf.closed)
+        self.assertEqual(self.submit(1,35),35*PAGE)
 
     def test_ssd_lru_keeps_verified_backing_and_avoids_rewrites(self):
         self.pool.dram.capacity = 0

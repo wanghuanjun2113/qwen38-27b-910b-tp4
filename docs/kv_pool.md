@@ -6,18 +6,20 @@
 
 用新的 `QWENINFER_HOME` [安装当前版本](installation.md)，确保 Python 与 `core.so` 配套。新增功能只使用 Python 标准库、Linux 文件接口和原有原生运行库。主机需要 ARMv8 CRC32 指令。无需另装缓存客户端、守护进程或存储服务。
 
-下列命令任选一条。默认单租户只适用于可信调用方。多租户请另加 `--tenant-keys /secure/tenants.json`。
+默认只开启 DRAM 扩展。SSD 默认关闭，单独设置 `--ssd-dir` 只指定位置。要开启 SSD，显式传入 `--ssd-mib auto` 或正整数 MiB。下列命令任选一条。默认单租户只适用于可信调用方。多租户请另加 `--tenant-keys /secure/tenants.json`。
 
 ```bash
-# 自动选盘、按需增长
+# HBM + DRAM，按需增长
 ./start.sh
+
+# HBM + DRAM + SSD，自动选盘并计算额度
+./start.sh --ssd-mib auto
 
 # 整个实例最多用 8 GiB DRAM 和 32 GiB SSD
 ./start.sh --dram-mib 8192 --ssd-mib 32768 --ssd-dir /mnt/nvme/cache
 
-# 只启用 DRAM 扩展，或者只启用 SSD 扩展
-./start.sh --ssd-mib 0
-./start.sh --dram-mib 0
+# 仅启用 SSD 扩展
+./start.sh --dram-mib 0 --ssd-mib auto
 
 # 仅用原显存前缀缓存
 ./start.sh --dram-mib 0 --ssd-mib 0
@@ -25,9 +27,9 @@
 
 | 参数 | 环境变量 | `auto` 的计算方式 |
 |---|---|---|
-| `--dram-mib` | `DRAM_MIB` | 启动时读取 `/proc/meminfo` 的 `MemAvailable`，如 cgroup 剩余额度更小则取较小值，再乘 70% |
-| `--ssd-mib` | `SSD_MIB` | 用所选文件系统 `f_bavail × f_frsize` 的 80% |
-| `--ssd-dir` | `SSD_DIR` | 省略时在宿主机按**可用字节**选最大值。手工指定时传入宿主机的绝对路径 |
+| `--dram-mib` | `DRAM_MIB` | 默认 `auto`。启动时读取 `/proc/meminfo` 的 `MemAvailable`，如 cgroup 剩余额度更小则取较小值，再乘 70% |
+| `--ssd-mib` | `SSD_MIB` | 默认 `0`。启用 `auto` 时用所选文件系统 `f_bavail × f_frsize` 的 80% |
+| `--ssd-dir` | `SSD_DIR` | 启用 SSD 且未指定目录时在宿主机按**可用字节**选最大值。手工指定时传入宿主机的绝对路径 |
 
 两项容量都向下取整到 MiB，四卡合计只算一次。启动时不预占配额。自动模式保留采样时剩余的 30% DRAM 或 20% 磁盘空间，每次新存入前复查可用空间，空间不足时跳过该层。预算按进程独立计算，多实例共享主机时请分别设置限额。
 
@@ -36,8 +38,8 @@
 ## 换出与恢复
 
 1. [调度器](../qweninfer/engine/scheduler.py)先查 HBM，再匹配 DRAM 和 SSD 中更长的前缀。所有层沿用[同一作用域](../qweninfer/cache/prefix_cache.py)，依次核对租户与 `user`、`cache_salt`、媒体身份、计算分组和实际 token 序列。至少保留一个输入 token 重算输出头。
-2. 显存目录已满且所有活动请求都在稳定解码时，可以利用空闲 DRAM 提前备份本轮已提交的只读前缀。提前备份不会淘汰其他记录或写盘。新请求、扩页或解码结束会中断尚未完成的备份，半份数据不会发布。正常淘汰只换出完成提交、没有被固定的检查点。优先存入 DRAM，DRAM 中最久未使用的记录可降到 SSD。单条记录超过 DRAM 上限时直接尝试 SSD。SSD 空间不足时淘汰最久未使用的记录。成功读回的 SSD 副本保留到后续淘汰，同一前缀再次换出时可跳过写盘。
-3. [缓存池](../qweninfer/cache/pool.py)以检查点为单位保存完整快照。每次传输一份状态或最多 16 页 KV。[原生接口](../csrc/runtime/core.cpp)按四个 rank 搬运并校验数据。换入前先为全部页和检查点分配专用位置，所有段通过校验后才加入可命中目录。投机分支下一 token 不同时，仍使用原有私有尾页分叉逻辑。
+2. 显存目录已满且所有活动请求都在稳定解码时，可以利用空闲 DRAM 提前备份本轮已提交的只读前缀。提前备份不会淘汰其他记录或写盘。新请求、扩页或解码结束会中断尚未完成的备份，半份数据不会发布。正常淘汰只换出完成提交、没有被固定的检查点。优先存入 DRAM，DRAM 中最久未使用的记录可降到 SSD。单条记录超过 DRAM 上限时直接尝试 SSD。SSD 空间不足时淘汰最久未使用的记录。DRAM 和 SSD 在读取成功后都保留原副本并更新最近使用顺序，容量只计算一次。相同前缀再次从显存淘汰时，已有副本可避免重复换出。
+3. [缓存池](../qweninfer/cache/pool.py)以检查点为单位保存完整快照。每次传输一份状态或最多 16 页 KV。[原生接口](../csrc/runtime/core.cpp)在恢复 DRAM 时一次提交全部分段。每个 rank 依次复制自己的状态和 KV，其他 CPU 线程并行核对每个分段、每个 rank 的四条 CRC32C 校验值。换入前先为全部页和检查点分配专用位置，所有段通过校验后才加入可命中目录。投机分支下一 token 不同时，仍使用原有私有尾页分叉逻辑。
 4. 换出源与可能被改写的页、目标检查点没有重叠时，[服务](../qweninfer/api/server.py)允许预填充和无需扩页的解码步与换出并行。新准入、扩页、覆盖同一地址前须等待复制完成。SSD 预读与上一段主机到设备传输并行，只有一个预读任务。
 5. 空间不足、文件读写失败或校验失败时，服务丢弃不完整记录，尝试可用的较短前缀或重新计算。原生设备故障按引擎错误处理。断连、停止与热更新都要等正在使用的页和缓冲区解除占用后再释放。
 
@@ -73,7 +75,9 @@ curl -fsS http://127.0.0.1:19094/metrics | grep -E 'kv_pool_|prefix_cache_hits|p
 | `evictions_total`、`errors_total` | 容量淘汰数、分配或 I/O 和数据校验错误数 |
 | `store_us_total`、`load_us_total` | 累计存入及读回耗时，单位微秒，可能与计算重叠 |
 
-`engine:kv_pool_ssd_file_limit` 为最近一次计算的文件数上限，`engine:kv_pool_ssd_fd_evictions_total` 统计因描述符不足触发的淘汰。`engine:kv_pool_pending_stores` 表示待完成的换出条数，响应结束时可能仍大于零。`engine:kv_pool_io_buffer_bytes` 是当前窗口大小。`engine:kv_pool_overlap_total` 与 `engine:kv_pool_serial_total` 区分并行、串行换出批次，`engine:kv_pool_skips_total` 记录未能存入的换出请求。`engine:kv_pool_dram_writes_avoided_total` 和 `engine:kv_pool_ssd_writes_avoided_total` 分别统计淘汰时复用已有 DRAM 或 SSD 副本的次数。
+`engine:kv_pool_ssd_file_limit` 为最近一次计算的文件数上限，`engine:kv_pool_ssd_fd_evictions_total` 统计因描述符不足触发的淘汰。`engine:kv_pool_dram_copy_us_total` 记录成功恢复时四卡拷贝的墙钟跨度，从最早进入拷贝的 rank 算到最后完成的 rank，包含分段寻址和同步传输。`engine:kv_pool_dram_load_us_total` 还包括主机参数准备、校验等待和目录维护。对一次成功、无错误的 DRAM 命中取两项增量的差，可以估计拷贝之外的开销。校验与拷贝重叠，差值不等于 CPU 校验总耗时。
+
+`engine:kv_pool_pending_stores` 表示待完成的换出条数，响应结束时可能仍大于零。`engine:kv_pool_io_buffer_bytes` 是当前窗口大小。`engine:kv_pool_overlap_total` 与 `engine:kv_pool_serial_total` 区分并行、串行换出批次，`engine:kv_pool_skips_total` 记录未能存入的换出请求。`engine:kv_pool_dram_writes_avoided_total` 和 `engine:kv_pool_ssd_writes_avoided_total` 分别统计淘汰时复用已有 DRAM 或 SSD 副本的次数。
 
 API 的 `usage.prompt_tokens_details.cached_tokens` 表示当前请求实际跳过的 token 数。分层计数记录换入操作，多个请求可共享一次换入，取消的请求也可能已完成换入，两种统计不必相等。
 

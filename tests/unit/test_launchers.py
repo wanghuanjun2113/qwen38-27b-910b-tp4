@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 from qweninfer.engine.scheduler import CHUNK, WIDTHS
 
@@ -63,19 +64,43 @@ class StartOptions(unittest.TestCase):
         (self.root / "docker/run.sh").write_text(
             'echo "$DRAM_MIB $SSD_MIB ${SSD_DIR:-default}"\n'
         )
-        self.assertEqual(self.launch(), ["auto", "auto", "default"])
+        self.assertEqual(self.launch(), ["auto", "0", "default"])
+        self.assertEqual(self.launch("--ssd-dir", "/nvme"), ["auto", "0", "/nvme"])
+        self.assertEqual(self.launch("--ssd-mib", "auto")[:2], ["auto", "auto"])
+        self.assertEqual(self.launch("--dram-mib", 0)[:2], ["0", "0"])
+        self.assertEqual(
+            self.launch("--dram-mib", 0, "--ssd-mib", 0, SSD_MIB="auto")[:2], ["0", "0"]
+        )
         self.assertEqual(
             self.launch("--dram-mib", 320, "--ssd-dir", "/nvme", SSD_MIB="1024"),
             ["320", "1024", "/nvme"],
         )
         for args in (("--no-single-tenant",), ("--prefix-checkpoints", 0)):
             self.assertEqual(self.launch(*args, DRAM_MIB="200")[:2], ["0", "0"])
-        self.assertEqual(self.launch("--tenant-keys", self.keys)[:2], ["auto", "auto"])
+        self.assertEqual(self.launch("--tenant-keys", self.keys)[:2], ["auto", "0"])
         for opt in ("--dram-mib", "--ssd-mib"):
             for invalid in ("-1", "01", "3.5", "1G", "auto ", "1234567890123"):
                 self.launch(opt, invalid, valid=False)
         for path in ("dir", "/path:/container", "/path\ninjected"):
             self.launch("--ssd-dir", path, valid=False)
+
+    def test_python_pool_defaults(self):
+        from qweninfer.__main__ import main
+
+        for flags, expected in (
+            ([], ("auto", 0)),
+            (["--dram-mib", "0"], (0, 0)),
+            (["--ssd-dir", "/nvme"], ("auto", 0)),
+            (["--ssd-mib", "auto"], ("auto", "auto")),
+            (["--dram-mib", "0", "--ssd-mib", "1024"], (0, 1024)),
+        ):
+            with (
+                patch.object(sys, "argv", ["qweninfer", "--single-tenant", *flags]),
+                patch("qweninfer.__main__.serve", new_callable=AsyncMock) as serve,
+            ):
+                main()
+                args = serve.await_args.args[0]
+                self.assertEqual((args.dram_mib, args.ssd_mib), expected)
 
     def test_isolation(self):
         for args, env in [(("--no-single-tenant",), {}), ((), {"SINGLE_TENANT": "0"})]:
