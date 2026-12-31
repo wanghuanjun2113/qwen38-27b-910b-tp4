@@ -24,11 +24,15 @@ if [[ ! -d $cache ]]; then
     echo "首次准备权重分片"
     tmp=$(mktemp -d "/data/weights/.pack.XXXXXXXX")
     trap 'rm -rf -- "$tmp"' EXIT
-    python3 -B -m qweninfer.weights.pack_vision "$model" "$tmp/vision" & vision=$!
-    python3 -B -m qweninfer.weights.pack "$model" "$tmp/images" || { wait "$vision" || :; exit 1; }
-    wait "$vision"
+    # Both auxiliary packs read the original weights, independently of the TP images.
+    (
+        python3 -B -m qweninfer.weights.pack_vision "$model" "$tmp/vision"
+        python3 -B -m qweninfer.weights.coefficients "$model" "$tmp/coefficients"
+    ) &
+    auxiliary=$!
+    python3 -B -m qweninfer.weights.pack "$model" "$tmp/images" || { wait "$auxiliary" || :; exit 1; }
+    wait "$auxiliary"
     python3 -B -m qweninfer.weights.draft_pack "$tmp/images" "$tmp/draft"
-    python3 -B -m qweninfer.weights.coefficients "$model" "$tmp/coefficients"
     # The native loader opens obj/../draft. A symlink here would change its parent.
     cp -a "/data/ops/obj" "$tmp/obj"
     mv -T "$tmp" "$cache"

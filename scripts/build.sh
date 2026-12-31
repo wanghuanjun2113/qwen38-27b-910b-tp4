@@ -40,8 +40,13 @@ for mod in w8 small rendezvous project swiglu chain prompt decode collected join
     # core.so opens w8.so and small.so explicitly during initialization.
     if [[ $mod != w8 && $mod != small ]]; then links+=("-l:$mod.so"); fi
 done
-cann_compile -o "$stage/core.so" -shared "$src/runtime/core.cpp"
-cann_compile -o "$stage/plan.so" -shared "$src/model/plan.cpp" "${links[@]}"
+# Independent translation units. Reap both before publishing or removing the stage.
+cann_compile -o "$stage/core.so" -shared "$src/runtime/core.cpp" &
+core_pid=$!
+status=0
+cann_compile -o "$stage/plan.so" -shared "$src/model/plan.cpp" "${links[@]}" || status=$?
+wait "$core_pid" || status=$?
+(( status == 0 )) || exit "$status"
 if [[ ${1:-} == --runtime-only ]]; then
     mv "$stage"/{core,plan}.so "$lib/"
     exit 0

@@ -6,6 +6,8 @@
 
 ## 快速开始
 
+**`./start.sh` 默认开启可信单租户模式和跨请求前缀缓存。** 仅在所有调用方属于同一信任域时使用该默认值。多租户请传 `--tenant-keys /secure/tenants.json`。不需要共享可用 `--no-single-tenant`，详见[隔离选项](docs/installation.md#隔离选项)。
+
 确认[环境与依赖](#环境与依赖)后，使用完整 Git 克隆。默认安装复用已校验的 ABI 57 算子和图像库，在固定镜像中编译当前源码的 `core.so` 与 `plan.so`。升级请使用新的 `QWENINFER_HOME`，旧版运行库缺少约束采样入口。
 
 ```bash
@@ -15,7 +17,7 @@ cd qwen38-27b-910b-tp4
 ./start.sh
 ```
 
-首次启动输入权重目录的绝对路径，例如 `/home/models/Qwen3.8-27B-W8A8`。成功切片后自动记住。下次执行 `./start.sh` 即可复用。默认物理卡 4–7，端口 19094，KV 页数 6849，单请求输入和输出合计最多 131072 个 token，最多 32 个活动槽。实际并发总长度受页池容量限制。
+首次启动输入权重目录的绝对路径，例如 `/home/models/Qwen3.8-27B-W8A8`。成功切片后自动记住，下次执行 `./start.sh` 即可复用。默认物理卡 4–7、端口 19094，使用 6849 个 KV 页、16 个前缀检查点、最大投机验证宽度 32 和图预热。单请求输入和输出合计最多 131072 个 token，最多 32 个活动槽。实际并发总长度受页池容量限制。
 
 在另一个终端检查服务并发出首个请求。API 别名沿用 `qwen3.6`。
 
@@ -26,7 +28,7 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
   -d '{"model":"qwen3.6","messages":[{"role":"user","content":"你好"}],"max_tokens":128,"chat_template_kwargs":{"enable_thinking":false}}'
 ```
 
-需要停止当前实例时，在仓库根目录执行 `./stop.sh`。服务只监听回环地址。匿名请求默认不跨请求复用前缀。多租户部署请先阅读[隔离选项](docs/installation.md)。
+服务只监听回环地址。在独立测试机可运行 `python3 benchmarks/prefix_ttft.py` 核对 2K 和 8K 两次请求的首字时延和命中量。[复现步骤](docs/installation.md#复现推理配置)包含 0–3 卡示例。停止当前实例请在仓库根目录使用相同的 `QWENINFER_HOME` 执行 `./stop.sh`。
 
 ## 特性列表
 
@@ -39,7 +41,7 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 | [引擎](docs/architecture.md) | 连续批处理 | ![支持][yes] | 生成过程中可接纳新请求，最多 32 个活动槽 |
 | | 分块预填充 | ![支持][yes] | 长提示分块处理，预填充与解码交替调度 |
 | | 分页 KV 缓存 | ![支持][yes] | 每页 128 个 token，单请求上限 128K，并发总长受页池限制 |
-| | 自动前缀缓存（APC） | ![支持][yes] | 需启用单租户或租户密钥模式，匿名模式默认不跨请求复用 |
+| | 自动前缀缓存（APC） | ![支持][yes] | `start.sh` 默认单租户共享，指定密钥时按租户隔离，可显式关闭 |
 | | 投机解码 | ![支持][yes] | MTP 与历史片段匹配，支持贪心和随机采样 |
 | | EAGLE、DFlash 投机解码 | ![暂不支持][no] | 草稿来源限定为模型自带的 MTP 和历史片段 |
 | | 解码图捕获与回放 | ![支持][yes] | 使用昇腾 ACL 图，`--eager` 可关闭图回放 |
@@ -178,7 +180,7 @@ quay.io/ascend/vllm-ascend@sha256:5e043eb84ab423dfaec5deb437bd3fa9d254a7278c2f46
 <details>
 <summary>在新服务器上核对驱动、固件、CANN 补丁号及 Python 包</summary>
 
-从仓库根目录执行。将 `4` 替换为实际物理卡号。`./install.sh --check` 会准备固定镜像并在临时目录检查算子与动态库，不启动推理服务。预检容器不映射 NPU，在 20002 上会出现 `Failed to obtain the console log level` 提示。请同时检查预检的退出码和最终结果。
+从仓库根目录执行。将 `4` 替换为实际物理卡号。`./install.sh --check` 会准备固定镜像并在临时目录重新构建和加载动态库、检查算子，不启动推理服务。预检容器不映射 NPU，在 20002 上会出现 `Failed to obtain the console log level` 提示。请同时检查预检的退出码和最终结果。
 
 ```bash
 npu-smi info -t board -i 4 | grep -E 'Software Version|Firmware Version'

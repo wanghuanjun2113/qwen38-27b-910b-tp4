@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 usage() {
-    echo "Usage: ./start.sh [--model /absolute/path] [--devices 4,5,6,7] [--port N] [--pages N] [--single-tenant | --tenant-keys FILE]"
+    cat <<'HELP'
+Usage: ./start.sh [--model /absolute/path] [--devices 4,5,6,7] [--port N]
+                  [--single-tenant | --no-single-tenant | --tenant-keys FILE]
+                  [--pages N] [--width N] [--chunk N] [--prefix-checkpoints N] [--eager]
+Default: trusted single tenant, prefix sharing on, 6849 pages, 16 checkpoints,
+         width 32, chunk 18432, graph replay with warm-up.
+Use --tenant-keys for separate tenants or --no-single-tenant for anonymous isolation.
+HELP
 }
 if [[ ${1:-} == --help || ${1:-} == -h ]];then usage;exit 0;fi
 source "$(dirname "$0")/docker/common.sh"
@@ -12,13 +19,17 @@ while (( $# )); do
         --port) PORT=${2:?missing port};shift;;
         --devices) DEVICES=${2:?missing devices};shift;;
         --pages) PAGES=${2:?missing pages};shift;;
+        --width) WIDTH=${2:?missing width};shift;;
+        --chunk) CHUNK=${2:?missing chunk};shift;;
+        --prefix-checkpoints) PREFIX_CHECKPOINTS=${2:?missing checkpoints};shift;;
+        --eager) EAGER=1;;
         --single-tenant) SINGLE_TENANT=1;;
+        --no-single-tenant) SINGLE_TENANT=0;;
         --tenant-keys) TENANT_KEYS=${2:?missing file};shift;;
         *) usage; exit 2;;
     esac
     shift
 done
-[[ -s $data/lib/plan.so && -s $data/app/VERSION && -s $data/ops/obj/index ]] || die "请先运行 ./install.sh"
 [[ $PORT =~ ^[1-9][0-9]{0,4}$ ]] && ((PORT<=65535)) || die "invalid port"
 [[ $PAGES =~ ^[1-9][0-9]{3,4}$ ]] && ((PAGES>=1025)) || die "invalid pages"
 case "$DEVICES" in
@@ -26,8 +37,27 @@ case "$DEVICES" in
     0,1,2,3) cpus=128-255;;
     *) die "请选择同一 NUMA 组的四张卡 4,5,6,7 或 0,1,2,3";;
 esac
-[[ $SINGLE_TENANT == 0 || $SINGLE_TENANT == 1 ]] || die "invalid SINGLE_TENANT"
-[[ $SINGLE_TENANT == 0 || -z ${TENANT_KEYS:-} ]] || die "单租户与密钥模式互斥"
+case "$WIDTH" in
+    [1-9]|10|12|14|16|20|24|28|32) ;;
+    *) die "invalid width (1-10, 12, 14, 16, 20, 24, 28, 32)";;
+esac
+[[ $CHUNK =~ ^[1-9][0-9]{0,4}$ ]] && ((CHUNK<=18432)) || die "invalid chunk (1-18432)"
+[[ $PREFIX_CHECKPOINTS =~ ^(0|[1-9][0-9]{0,2})$ ]] && ((PREFIX_CHECKPOINTS<=256)) || die "invalid prefix checkpoints (0-256)"
+[[ $EAGER == 0 || $EAGER == 1 ]] || die "invalid EAGER"
+[[ $SINGLE_TENANT == auto || $SINGLE_TENANT == 0 || $SINGLE_TENANT == 1 ]] || die "invalid SINGLE_TENANT"
+if [[ ${TENANT_KEYS+x} ]];then
+    [[ $SINGLE_TENANT != 1 ]] || die "单租户与密钥模式互斥"
+    [[ -f $TENANT_KEYS && -s $TENANT_KEYS ]] || die "无效的租户文件"
+    SINGLE_TENANT=0
+    access="租户密钥隔离"
+elif [[ $SINGLE_TENANT == 0 ]];then
+    PREFIX_CHECKPOINTS=0
+    access="匿名隔离，不跨请求复用"
+else
+    SINGLE_TENANT=1
+    access="单租户，仅限可信客户端"
+fi
+[[ -s $data/lib/core.so && -s $data/lib/plan.so && -s $data/app/VERSION && -s $data/ops/obj/index ]] || die "请先运行 ./install.sh"
 check_image
 model=${MODEL_DIR:-}
 if [[ -z $model && -s $data/config/model-dir ]]; then

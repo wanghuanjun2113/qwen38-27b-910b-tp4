@@ -1,0 +1,153 @@
+"""Exercise host-side option selection without Docker, hardware or shared locks."""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from qweninfer.engine.scheduler import CHUNK, WIDTHS
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class StartOptions(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        for name in ("start.sh", "configs/default.env"):
+            (self.root / name).parent.mkdir(exist_ok=True)
+            shutil.copy(ROOT / name, self.root / name)
+        # Replace just the Docker boundary. Never touch a host device or lock.
+        docker = self.root / "docker"
+        docker.mkdir()
+        (docker / "common.sh").write_text(
+            'root=$PWD; data=$PWD/data\ndie() { echo "$*" >&2; exit 1; }\ncheck_image() { :; }\n'
+        )
+        (docker / "run.sh").write_text(
+            'echo "$SINGLE_TENANT $PREFIX_CHECKPOINTS $WIDTH $CHUNK $EAGER $PAGES $PORT $DEVICES $cpus"\n'
+        )
+        for f in ("lib/core.so", "lib/plan.so", "app/VERSION", "ops/obj/index"):
+            path = self.root / "data" / f
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("test")
+        (self.root / "quant_model_weights.safetensors.index.json").write_text("{}")
+        self.keys = self.root / "keys with spaces.json"
+        self.keys.write_text('{"test":"one"}')
+
+    def launch(self, *args, valid=True, **env):
+        result = subprocess.run(
+            ["bash", "start.sh", *map(str, args)],
+            cwd=self.root,
+            text=True,
+            capture_output=True,
+            env={"PATH": os.environ["PATH"], "MODEL_DIR": str(self.root), **env},
+        )
+        self.assertEqual(result.returncode == 0, valid, result.stderr)
+        return result.stdout.strip().split()
+
+    def test_performance_defaults(self):
+        self.assertEqual(
+            self.launch(),
+            ["1", "16", "32", "18432", "0", "6849", "19094", "4,5,6,7", "0-127"],
+        )
+        self.assertEqual(
+            self.launch("--devices", "0,1,2,3", "--port", 19090)[-3:],
+            ["19090", "0,1,2,3", "128-255"],
+        )
+
+    def test_isolation(self):
+        for args, env in [(("--no-single-tenant",), {}), ((), {"SINGLE_TENANT": "0"})]:
+            self.assertEqual(self.launch(*args, **env)[:2], ["0", "0"])
+        self.assertEqual(
+            self.launch("--single-tenant", SINGLE_TENANT="0")[:2], ["1", "16"]
+        )
+        self.assertEqual(self.launch("--tenant-keys", self.keys)[:2], ["0", "16"])
+        self.assertEqual(self.launch(TENANT_KEYS=str(self.keys))[:2], ["0", "16"])
+        self.launch("--tenant-keys", self.keys, "--single-tenant", valid=False)
+        self.launch("--single-tenant", "--tenant-keys", self.keys, valid=False)
+        self.launch(TENANT_KEYS="", valid=False)
+        self.launch("--tenant-keys", "missing", valid=False)
+        self.launch(SINGLE_TENANT="true", valid=False)
+
+    def test_overrides(self):
+        got = self.launch(
+            "--width",
+            1,
+            "--chunk",
+            4096,
+            "--prefix-checkpoints",
+            8,
+            "--eager",
+            "--pages",
+            2048,
+            WIDTH="7",
+            PREFIX_CHECKPOINTS="9",
+        )
+        self.assertEqual(got[:6], ["1", "8", "1", "4096", "1", "2048"])
+        self.assertEqual(self.launch("--prefix-checkpoints", 0)[:2], ["1", "0"])
+        for k in WIDTHS:
+            self.assertEqual(self.launch("--width", k)[2], str(k))
+        for name, val in (
+            ("width", 0),
+            ("width", 11),
+            ("chunk", 0),
+            ("chunk", CHUNK + 1),
+            ("prefix-checkpoints", 257),
+            ("prefix-checkpoints", -1),
+            ("pages", 1024),
+            ("port", 65536),
+            ("devices", "0,1,6,7"),
+        ):
+            self.launch("--" + name, val, valid=False)
+
+
+class InstallIdentity(unittest.TestCase):
+    def test_install_fingerprint_tracks_inputs_and_outputs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for tree in (
+                "scripts",
+                "docker",
+                "operators",
+                "csrc",
+                "qweninfer",
+                "app",
+                "lib",
+                "ops",
+            ):
+                (root / tree).mkdir()
+                (root / tree / "file").write_text(tree)
+            for file in (
+                "VERSION",
+                "NOTICE.md",
+                "install.sh",
+                "build_ops.sh",
+                "scripts/artifacts.py",
+            ):
+                shutil.copy(ROOT / file, root / file)
+
+            def fingerprint():
+                return subprocess.check_output(
+                    [
+                        sys.executable,
+                        "-B",
+                        str(root / "scripts/artifacts.py"),
+                        "fingerprint",
+                        str(root),
+                    ]
+                )
+
+            before = fingerprint()
+            (root / "weights").mkdir()
+            (root / "weights/cache").write_text("not a build input")
+            self.assertEqual(fingerprint(), before)
+            for tree in ("qweninfer", "csrc", "lib", "ops", "app"):
+                path = root / tree / "file"
+                path.write_text("changed")
+                self.assertNotEqual(fingerprint(), before)
+                path.write_text(tree)
+            self.assertEqual(fingerprint(), before)

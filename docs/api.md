@@ -114,10 +114,10 @@ curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
 
 ## 原生启动选项
 
-- `--single-tenant` 只适合受信任的独占环境。多租户用 `--tenant-keys PATH` 读取 Bearer 密钥到租户名的 JSON 映射。两个选项互斥，均未传时不跨请求复用。
+- 宿主机 `./start.sh` 默认传入 `--single-tenant`，只适合受信任的独占环境。传 `--tenant-keys PATH` 时读取 Bearer 密钥到租户名的 JSON 映射，并停用隐式单租户。`./start.sh --no-single-tenant` 可使用匿名隔离模式。直接启动 Python 模块时，仍需显式传入 `--single-tenant` 或 `--tenant-keys PATH` 才能跨请求复用前缀。
 - `--max-inflight 64` 限制总在途调用，`--queue-timeout 60` 是等待队列的最长时间，`--health-timeout 10` 是单步未返回时的就绪阈值，单位均为秒。
 
-根目录启动脚本接受 `--pages N`，也可用环境变量 `PAGES`。其余开发参数使用 `python3 -m qweninfer --help` 查看。
+宿主机脚本的参数和环境变量见[启动配置](installation.md#复现推理配置)。以下是容器内直接启动 Python 模块时的参数，完整列表可执行 `python3 -m qweninfer --help`。
 
 - `--model`、`--cache`、`--plan` 分别指定权重、专属缓存和执行计划。
 - `--pages 6849` 设置每卡共享逻辑页池。`--prefix-checkpoints 16` 指定只读前缀帧数，0 或 `--no-enable-prefix-caching` 关闭前缀复用。帧数增加会占用额外 HBM。

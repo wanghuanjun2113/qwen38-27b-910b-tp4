@@ -11,12 +11,12 @@ args=(--rm --network host --name "$name" --label "qweninfer.data=$data"
       -v /usr/local/dcmi:/usr/local/dcmi:ro -v /usr/local/bin/npu-smi:/usr/local/bin/npu-smi:ro
       -v /etc/ascend_install.info:/etc/ascend_install.info:ro -v /etc/hccn.conf:/etc/hccn.conf:ro
       -e QWENINFER_HOME=/data -e MODEL_DIR="$model" -e PORT="$PORT" -e PAGES="$PAGES"
+      -e WIDTH="$WIDTH" -e CHUNK="$CHUNK" -e PREFIX_CHECKPOINTS="$PREFIX_CHECKPOINTS" -e EAGER="$EAGER"
       -e MAX_INFLIGHT="$MAX_INFLIGHT" -e HEALTH_TIMEOUT="$HEALTH_TIMEOUT"
       -e WRITE_TIMEOUT="$WRITE_TIMEOUT" -e MAX_PENDING_CHUNKS="$MAX_PENDING_CHUNKS"
       -e QUEUE_TIMEOUT="$QUEUE_TIMEOUT" -e SINGLE_TENANT="$SINGLE_TENANT"
       --device /dev/davinci_manager --device /dev/devmm_svm --device /dev/hisi_hdc)
 if [[ -n ${TENANT_KEYS:-} ]]; then
-    [[ -s $TENANT_KEYS && -f $TENANT_KEYS ]] || die "无效的租户文件"
     args+=(-v "$(realpath "$TENANT_KEYS"):/run/secrets/tenants.json:ro" -e TENANT_KEYS=/run/secrets/tenants.json)
 fi
 if [[ -n ${MEDIA_ROOT:-} ]];then
@@ -48,4 +48,5 @@ for n in "${cards[@]}";do
     grep -q "No running processes found in NPU $n " <<<"$info" || die "卡 $n 未确认空闲"
 done
 echo "实例 $name · TP4 $DEVICES · 端口 $PORT · KV 页 $PAGES"
+echo "$access · 前缀检查点 $PREFIX_CHECKPOINTS · 验证宽度 $WIDTH · 预填充块 $CHUNK · EAGER=$EAGER"
 docker run "${args[@]}" -w /engine --entrypoint /bin/bash "$image" /scripts/serve.sh
