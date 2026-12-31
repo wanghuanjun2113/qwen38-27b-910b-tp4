@@ -20,7 +20,7 @@ import aiohttp, jinja2, jsonschema, llguidance, numpy, PIL, tokenizers
 from qweninfer.config import LIB_DIR
 
 entries = {
-    "core.so": "initialize state_sizes execute execute_controlled encode_image replace_plan watch_failures shutdown_engine",
+    "core.so": "initialize state_sizes execute execute_controlled prefix_layout transfer_prefix encode_image replace_plan watch_failures shutdown_engine",
     "plan.so": "plan_abi forward",
     "resize.so": "resize_rgb",
 }

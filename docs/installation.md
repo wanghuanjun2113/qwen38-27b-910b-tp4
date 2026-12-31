@@ -14,9 +14,22 @@ export QWENINFER_HOME=/data/qweninfer
 
 - 省略 `QWENINFER_HOME` 时使用 `~/.local/share/qweninfer`。其中 `app/` 为安装的 Python 源码，`lib/` 为运行库，`ops/` 为算子，`config/model-dir` 保存权重路径，`weights/` 保存按元数据区分的分片，`cache/` 为编译和运行临时目录。
 - `./install.sh --check` 在临时目录核验依赖、算子和运行库。安装过程不需要映射 NPU。常规安装先校验镜像和原生归档，并行编译后检查动态库依赖、重定位和导出接口，在服务启动时实际加载。重复安装时核对构建输入和已安装的应用、运行库、算子。指纹一致可跳过重复编译。`--check` 会重新构建并额外加载动态库，`--build-from-source` 强制从源码构建。遇到已有目录与新产物不一致时拒绝覆盖。升级请使用新目录，回退时重新指向旧目录。
-- 已有完整 Git 历史的克隆会从固定提交取出经过 SHA256 校验的 ABI 57 归档，存放在 `dist/`。复用 `resize.so` 和算子。固定镜像内用 [build.sh](../scripts/build.sh) 的 `--runtime-only` 模式从当前源码编译 `core.so` 与 `plan.so`，校验 `execute_controlled` 符号及 `llguidance` 等依赖。升级时不能只复制 Python 目录。浅克隆需要访问私有仓库。源码 ZIP 不含 Git 历史，须另备归档或源码编译。
+- 已有完整 Git 历史的克隆会从固定提交取出经过 SHA256 校验的 ABI 57 归档，存放在 `dist/`。复用 `resize.so` 和算子。固定镜像内用 [build.sh](../scripts/build.sh) 的 `--runtime-only` 模式从当前源码编译 `core.so` 与 `plan.so`，校验 `execute_controlled`、`prefix_layout` 和 `transfer_prefix` 符号及 `llguidance` 等依赖。升级时不能只复制 Python 目录。浅克隆需要访问私有仓库。源码 ZIP 不含 Git 历史，须另备归档或源码编译。
 - 离线部署请先在完整克隆里执行 `python3 scripts/artifacts.py fetch`，复制输出的文件到目标机，并预先加载匹配镜像。执行 `./install.sh --offline /path/to/qweninfer-abi57-910b4-aarch64.tar.gz`。
 - 从源码构建使用 `CATLASS_ROOT=/data/catlass ./install.sh --build-from-source`。构建资源要求和单独的算子安装入口见[算子说明](../operators/README.md)。
+
+### 离线包安装
+
+将 `QwenInfer-910B4-kvpool.tar.gz` 和同名 `.sha256` 文件放在一起。归档含源码和经校验的 ABI 57 算子包。目标机需预先加载 [固定镜像](../docker/IMAGE)，并准备匹配的驱动和 W8A8 权重。使用新的安装目录保留旧版本，首次启动根据提示输入权重绝对路径。
+
+```bash
+sha256sum -c QwenInfer-910B4-kvpool.tar.gz.sha256
+tar -xzf QwenInfer-910B4-kvpool.tar.gz
+cd QwenInfer
+export QWENINFER_HOME="$HOME/.local/share/qweninfer-kvpool"
+./install.sh --offline ./dist
+./start.sh
+```
 
 ## 隔离选项
 
@@ -43,8 +56,13 @@ export QWENINFER_HOME=/data/qweninfer
 | `--width` | `WIDTH` | 32，最大投机验证宽度。设为 1 使用逐词解码 |
 | `--chunk` | `CHUNK` | 18432，预填充每步上限 |
 | `--prefix-checkpoints` | `PREFIX_CHECKPOINTS` | 16，范围 0–256。每份每卡约 36.71 MiB |
+| `--dram-mib` | `DRAM_MIB` | `auto`，实例可用 DRAM 的 70%，0 关闭 |
+| `--ssd-mib` | `SSD_MIB` | `auto`，所选盘可用空间的 80%，0 关闭 |
+| `--ssd-dir` | `SSD_DIR` | 自动选可用空间最大的本地 SSD。手工指定宿主机绝对路径 |
 | `--eager` | `EAGER` | 0，默认启用图回放和预热。显式加此选项会关闭图回放 |
 | `--single-tenant` / `--no-single-tenant` | `SINGLE_TENANT` | `auto`，未提供租户密钥时开启单租户 |
+
+[DRAM 与 SSD 缓存池](kv_pool.md)以整个 TP4 实例为单位。启用任一层时，每卡为换出并行额外分配一个约 36.71 MiB 的临时检查点。两层都设为 0 时仅用 HBM，`--prefix-checkpoints 0` 或匿名隔离会同时关闭三级共享。
 
 在 20002 的 0–3 卡测试，使用以下环境设置即可复现单租户、6849 页、宽度 32 和 16 份检查点的组合。保留相同的安装目录，分片和记住的权重目录可以复用。
 

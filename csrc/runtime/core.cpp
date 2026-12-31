@@ -8,6 +8,9 @@
 #include <mutex>
 #include <thread>
 #include <pthread.h>
+#include <arm_acle.h>
+#include <asm/hwcap.h>
+#include <sys/auxv.h>
 
 // Four rank threads consume the same immutable plan. A single submitter owns
 // admission and drains requests before changing code. No Python objects cross this ABI.
@@ -42,6 +45,61 @@ struct Module {
     }
     ~Module() { dlclose(handle); }
 };
+// Independent CRC32C lanes over the actual bytes of one TP rank. They detect
+// short or damaged cache data; the full scope and token key stay in the host index.
+__attribute__((target("+crc")))
+void check_prefix(const Mem data, size_t bytes, uint32_t *out) {
+    uint32_t a = 0, b = 0, c = 0, d = 0;
+    for (size_t i = 0; i < bytes; i += 32) {
+        uint64_t x[4];
+        memcpy(x, data + i, sizeof(x));
+        a = __crc32cd(a, x[0]);
+        b = __crc32cd(b, x[1]);
+        c = __crc32cd(c, x[2]);
+        d = __crc32cd(d, x[3]);
+    }
+    out[0] = a;
+    out[1] = b;
+    out[2] = c;
+    out[3] = d;
+}
+
+// Only immutable cache and checkpoint addresses may be accessed here. The
+// scheduler fences all four ranks before reusing a page or its host buffer.
+struct PrefixTransfer {
+    int frame, count;
+    const int *pages;
+    Mem host;
+    size_t stride;
+    bool restore;
+    uint32_t *checks;
+
+    void run(State &s) const {
+        Mem address = host + s.rank * stride;
+        auto move = [&](Mem device, size_t n) {
+            if (restore)
+                TRY(aclrtMemcpy(device, n, address, n, ACL_MEMCPY_HOST_TO_DEVICE));
+            else
+                TRY(aclrtMemcpy(address, n, device, n, ACL_MEMCPY_DEVICE_TO_HOST));
+            address += n;
+        };
+        if (frame)
+            move(s.frame(frame), FrameBytes);
+        // Keep logical order even after eviction has fragmented the HBM page list.
+        constexpr size_t plane = Page * 256 * 2;
+        for (int layer = 0; layer < 17; ++layer)
+            for (Mem kv : {s.k(layer), s.v(layer)})
+                for (int i = 0; i < count;) {
+                    int j = i + 1;
+                    while (j < count && pages[j] == pages[j - 1] + 1)
+                        ++j;
+                    move(kv + pages[i] * plane, (j - i) * plane);
+                    i = j;
+                }
+        check_prefix(host + s.rank * stride, stride, checks + s.rank * 4);
+    }
+};
+
 struct Task {
     Input *input = nullptr; // borrowed only until all four ranks finish submit()
     int *admitted = nullptr;
@@ -188,6 +246,9 @@ struct Group {
     State::Small small = nullptr;
     W8 catlass = nullptr;
     size_t memory[4]{};
+    int page_count = 0, frame_count = 0;
+    State *states[TP]{};
+    aclrtContext contexts[TP]{};
     bool use_graphs;
     const uint16_t *shards[TP]{};
     int sampled[Slots * Width]{};
@@ -254,6 +315,8 @@ struct Group {
             auto &s = wk.state;
             auto start_time = now();
             s.setup(images, objects, rank, pages, frames);
+            states[rank] = &s;
+            TRY(aclrtGetCurrentContext(&contexts[rank]));
             if (!rank) {
                 memory[0] = s.ssm.size;
                 memory[1] = s.conv.size;
@@ -387,6 +450,8 @@ extern "C" int initialize(const char *images, const char *objects, const char *p
         group = std::make_unique<Group>();
         group->plan = std::make_unique<Module>(plan);
         group->use_graphs = graph;
+        group->page_count = pages;
+        group->frame_count = frames;
         TRY(aclInit(nullptr));
         TRY(aclnnInit(nullptr));
         uint32_t count = 0;
@@ -409,6 +474,42 @@ extern "C" int initialize(const char *images, const char *objects, const char *p
 }
 
 extern "C" void state_sizes(size_t *out) { memcpy(out, group->memory, sizeof(group->memory)); }
+
+constexpr size_t PrefixPageBytes = 17ul * Page * 256 * 4;
+
+extern "C" void prefix_layout(size_t *sizes) {
+    static_assert(FrameBytes % 32 == 0 && PrefixPageBytes % 32 == 0);
+    sizes[0] = (getauxval(AT_HWCAP) & HWCAP_CRC32) ? TP * PrefixPageBytes : 0;
+    sizes[1] = TP * FrameBytes;
+}
+
+extern "C" int transfer_prefix(int restore, int frame, const int *pages, int count,
+                               Mem host, size_t bytes, uint32_t *checks) {
+    if (!host || !checks || !group || count < 0 || count > Table || (count && !pages) ||
+        frame < 0 || frame > group->frame_count || (frame > 0) == (count > 0))
+        return -1;
+    size_t stride = frame ? FrameBytes : count * PrefixPageBytes;
+    if (bytes != stride * TP)
+        return -1;
+    for (int i = 0; i < count; ++i)
+        if (pages[i] < 0 || pages[i] >= group->page_count)
+            return -1;
+    PrefixTransfer op{frame, count, pages, host, stride, bool(restore), checks};
+    // A prefill may proceed on disjoint pages while we copy a retired record.
+    // Do not borrow the model's task slot, stream, arenas or collective barrier.
+    #pragma omp parallel for num_threads(TP)
+    for (int i = 0; i < TP; ++i) {
+        try {
+            TRY(aclrtSetCurrentContext(group->contexts[i]));
+            op.run(*group->states[i]);
+        } catch (const std::exception &err) {
+            fprintf(stderr, "fatal prefix transfer on rank %d: %s\n", i, err.what());
+            fflush(nullptr);
+            fatal(71);
+        }
+    }
+    return 0;
+}
 
 extern "C" void watch_failures(int fd) { failure_fd.store(fd); }
 

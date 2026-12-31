@@ -26,8 +26,10 @@ if [[ -n ${MEDIA_ROOT:-} ]];then
 fi
 mkdir -p /tmp/s4_locks
 taken=()
+ssd_mount=
 cleanup() {
     if docker inspect "$name" >/dev/null 2>&1;then return;fi
+    if [[ -n $ssd_mount ]]; then rmdir -- "$ssd_mount" || :; fi
     for lock in "${taken[@]}";do
         if grep -Fqx "container=$name" "$lock/owner";then
             rm -- "$lock/owner"; rmdir "$lock"
@@ -47,6 +49,20 @@ info=$(npu-smi info)
 for n in "${cards[@]}";do
     grep -q "No running processes found in NPU $n " <<<"$info" || die "卡 $n 未确认空闲"
 done
+if [[ $SSD_MIB != 0 ]]; then
+    parent=$(python3 -IB "$root/qweninfer/cache/resources.py" "${SSD_DIR:-}" "$data")
+    if [[ -z $parent ]]; then
+        [[ $SSD_MIB == auto ]] || die "未找到可写 SSD，请指定 --ssd-dir"
+        echo "未找到可写的本地 SSD，跳过 SSD 层" >&2
+        SSD_MIB=0
+    else
+        [[ $parent == /* && $parent != *:* ]] || die "无效的 SSD 挂载点"
+        ssd_mount=$(mktemp -d "$parent/.qweninfer-kv.XXXXXXXX")
+        args+=(-v "$ssd_mount:/kv-ssd" -e SSD_DIR=/kv-ssd)
+        echo "SSD 缓存目录 $ssd_mount"
+    fi
+fi
+args+=(-e DRAM_MIB="$DRAM_MIB" -e SSD_MIB="$SSD_MIB")
 echo "实例 $name · TP4 $DEVICES · 端口 $PORT · KV 页 $PAGES"
 echo "$access · 前缀检查点 $PREFIX_CHECKPOINTS · 验证宽度 $WIDTH · 预填充块 $CHUNK · EAGER=$EAGER"
 docker run "${args[@]}" -w /engine --entrypoint /bin/bash "$image" /scripts/serve.sh

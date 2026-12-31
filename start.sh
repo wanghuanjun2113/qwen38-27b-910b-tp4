@@ -5,6 +5,9 @@ usage() {
 Usage: ./start.sh [--model /absolute/path] [--devices 4,5,6,7] [--port N]
                   [--single-tenant | --no-single-tenant | --tenant-keys FILE]
                   [--pages N] [--width N] [--chunk N] [--prefix-checkpoints N] [--eager]
+                  [--dram-mib auto|N] [--ssd-mib auto|N] [--ssd-dir /absolute/path]
+The TP4 prefix pool grows on demand. Auto uses 70% of available DRAM and
+80% of free space on the largest available SSD. Set both to 0 for HBM only.
 Default: trusted single tenant, prefix sharing on, 6849 pages, 16 checkpoints,
          width 32, chunk 18432, graph replay with warm-up.
 Use --tenant-keys for separate tenants or --no-single-tenant for anonymous isolation.
@@ -22,6 +25,9 @@ while (( $# )); do
         --width) WIDTH=${2:?missing width};shift;;
         --chunk) CHUNK=${2:?missing chunk};shift;;
         --prefix-checkpoints) PREFIX_CHECKPOINTS=${2:?missing checkpoints};shift;;
+        --dram-mib) DRAM_MIB=${2:?missing DRAM budget};shift;;
+        --ssd-mib) SSD_MIB=${2:?missing SSD budget};shift;;
+        --ssd-dir) SSD_DIR=${2:?missing SSD directory};shift;;
         --eager) EAGER=1;;
         --single-tenant) SINGLE_TENANT=1;;
         --no-single-tenant) SINGLE_TENANT=0;;
@@ -43,6 +49,12 @@ case "$WIDTH" in
 esac
 [[ $CHUNK =~ ^[1-9][0-9]{0,4}$ ]] && ((CHUNK<=18432)) || die "invalid chunk (1-18432)"
 [[ $PREFIX_CHECKPOINTS =~ ^(0|[1-9][0-9]{0,2})$ ]] && ((PREFIX_CHECKPOINTS<=256)) || die "invalid prefix checkpoints (0-256)"
+for budget in "$DRAM_MIB" "$SSD_MIB"; do
+    [[ $budget =~ ^(auto|0|[1-9][0-9]{0,11})$ ]] || die "缓存容量必须是 auto 或非负整数 MiB"
+done
+if [[ -n ${SSD_DIR:-} ]]; then
+    [[ $SSD_DIR == /* && $SSD_DIR != *:* && $SSD_DIR != *$'\n'* && $SSD_DIR != *$'\r'* ]] || die "无效的 SSD 目录"
+fi
 [[ $EAGER == 0 || $EAGER == 1 ]] || die "invalid EAGER"
 [[ $SINGLE_TENANT == auto || $SINGLE_TENANT == 0 || $SINGLE_TENANT == 1 ]] || die "invalid SINGLE_TENANT"
 if [[ ${TENANT_KEYS+x} ]];then
@@ -57,6 +69,7 @@ else
     SINGLE_TENANT=1
     access="单租户，仅限可信客户端"
 fi
+if [[ $PREFIX_CHECKPOINTS == 0 ]]; then DRAM_MIB=0; SSD_MIB=0; fi
 [[ -s $data/lib/core.so && -s $data/lib/plan.so && -s $data/app/VERSION && -s $data/ops/obj/index ]] || die "请先运行 ./install.sh"
 check_image
 model=${MODEL_DIR:-}

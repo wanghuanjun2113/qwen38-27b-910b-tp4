@@ -46,3 +46,15 @@ python3 -m tests.accuracy.penalties
 ```
 
 以上依次覆盖逐词与投机对照、混合批次、长前缀与图像、带采样的投机验证、真实全词表分数与独立排序参考对照。服务性能开发检查见 [benchmarks](../benchmarks/README.md)。
+
+## 三级前缀缓存
+
+[资源探测](unit/test_pool_resources.py)使用模拟的 procfs、cgroup 和挂载点。[缓存池测试](unit/test_kv_pool.py)使用真实调度器和临时文件，检查页与帧的字节内容、容量、跨租户隔离、损坏回退、短读写、取消、重载和失败回收。
+
+[真机测试](integration/kv_pool.py)会重置前缀缓存，限专用空闲实例。第一个终端执行 `./start.sh --prefix-checkpoints 1 --dram-mib 320 --ssd-mib 1024`，第二个终端执行以下命令，端口按实际设置修改。
+
+```bash
+python3 tests/integration/kv_pool.py --port 19094
+```
+
+检查实际预填充数量、分层命中、作用域、投机分叉和固定种子采样。2K 请求会经过三层，8K 请求会绕过容量不足的 DRAM。容量公式与指标见[缓存池说明](../docs/kv_pool.md)。

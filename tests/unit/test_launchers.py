@@ -59,6 +59,24 @@ class StartOptions(unittest.TestCase):
             ["19090", "0,1,2,3", "128-255"],
         )
 
+    def test_pool_options(self):
+        (self.root / "docker/run.sh").write_text(
+            'echo "$DRAM_MIB $SSD_MIB ${SSD_DIR:-default}"\n'
+        )
+        self.assertEqual(self.launch(), ["auto", "auto", "default"])
+        self.assertEqual(
+            self.launch("--dram-mib", 320, "--ssd-dir", "/nvme", SSD_MIB="1024"),
+            ["320", "1024", "/nvme"],
+        )
+        for args in (("--no-single-tenant",), ("--prefix-checkpoints", 0)):
+            self.assertEqual(self.launch(*args, DRAM_MIB="200")[:2], ["0", "0"])
+        self.assertEqual(self.launch("--tenant-keys", self.keys)[:2], ["auto", "auto"])
+        for opt in ("--dram-mib", "--ssd-mib"):
+            for invalid in ("-1", "01", "3.5", "1G", "auto ", "1234567890123"):
+                self.launch(opt, invalid, valid=False)
+        for path in ("dir", "/path:/container", "/path\ninjected"):
+            self.launch("--ssd-dir", path, valid=False)
+
     def test_isolation(self):
         for args, env in [(("--no-single-tenant",), {}), ((), {"SINGLE_TENANT": "0"})]:
             self.assertEqual(self.launch(*args, **env)[:2], ["0", "0"])

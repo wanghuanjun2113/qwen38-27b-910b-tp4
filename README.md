@@ -1,14 +1,14 @@
 # QwenInfer
 
-面向 **Qwen3.8-27B W8A8 和昇腾 910B4 TP4** 的推理框架。采用动态 INT8 权重和 BF16 KV，提供 OpenAI 风格的 Chat Completions 与文本补全接口。支持投机解码、前缀缓存、Top-K / Top-P / Temperature、采样惩罚、JSON Schema 约束、思考预算、图文输入和工具调用。
+面向 **Qwen3.8-27B W8A8 和昇腾 910B4 TP4** 的推理框架。采用动态 INT8 权重和 BF16 KV，提供 OpenAI 风格的 Chat Completions 与文本补全接口。支持投机解码、HBM / DRAM / SSD 三级前缀缓存、Top-K / Top-P / Temperature、采样惩罚、JSON Schema 约束、思考预算、图文输入和工具调用。
 
-[特性列表](#特性列表) · [性能对比](#与-vllm-ascend-的性能对比) · [环境与依赖](#环境与依赖) · [安装与配置](docs/installation.md) · [架构](docs/architecture.md) · [API](docs/api.md) · [生成控制](docs/generation.md) · [推理解析](docs/reasoning.md) · [工具调用](docs/tool_calling.md) · [算子](operators/README.md) · [测试与性能](docs/performance.md) · [更新记录](CHANGELOG.md)
+[特性列表](#特性列表) · [性能对比](#与-vllm-ascend-的性能对比) · [环境与依赖](#环境与依赖) · [安装与配置](docs/installation.md) · [KV 缓存池](docs/kv_pool.md) · [架构](docs/architecture.md) · [API](docs/api.md) · [生成控制](docs/generation.md) · [推理解析](docs/reasoning.md) · [工具调用](docs/tool_calling.md) · [算子](operators/README.md) · [测试与性能](docs/performance.md) · [更新记录](CHANGELOG.md)
 
 ## 快速开始
 
 **`./start.sh` 默认开启可信单租户模式和跨请求前缀缓存。** 仅在所有调用方属于同一信任域时使用该默认值。多租户请传 `--tenant-keys /secure/tenants.json`。不需要共享可用 `--no-single-tenant`，详见[隔离选项](docs/installation.md#隔离选项)。
 
-确认[环境与依赖](#环境与依赖)后，使用完整 Git 克隆。默认安装复用已校验的 ABI 57 算子和图像库，在固定镜像中编译当前源码的 `core.so` 与 `plan.so`。升级请使用新的 `QWENINFER_HOME`，旧版运行库缺少约束采样入口。
+确认[环境与依赖](#环境与依赖)后，使用完整 Git 克隆。默认安装复用已校验的 ABI 57 算子和图像库，在固定镜像中编译当前源码的 `core.so` 与 `plan.so`。升级请使用新的 `QWENINFER_HOME`，旧版运行库缺少缓存传输入口。
 
 ```bash
 git clone https://github.com/wanghuanjun2113/qwen38-27b-910b-tp4.git
@@ -18,6 +18,8 @@ cd qwen38-27b-910b-tp4
 ```
 
 首次启动输入权重目录的绝对路径，例如 `/home/models/Qwen3.8-27B-W8A8`。成功切片后自动记住，下次执行 `./start.sh` 即可复用。默认物理卡 4–7、端口 19094，使用 6849 个 KV 页、16 个前缀检查点、最大投机验证宽度 32 和图预热。单请求输入和输出合计最多 131072 个 token，最多 32 个活动槽。实际并发总长度受页池容量限制。
+
+**[KV 缓存池](docs/kv_pool.md)按需增长。** 开启前缀共享时，默认以启动时可用 DRAM 的 70% 和可用空间最多的本地 SSD 的 80% 为整个 TP4 实例的容量上限。无需额外软件或缓存服务。共享机器建议显式限额，例如 `./start.sh --dram-mib 8192 --ssd-mib 32768`。仅使用 HBM 可传 `--dram-mib 0 --ssd-mib 0`。
 
 在另一个终端检查服务并发出首个请求。API 别名沿用 `qwen3.6`。
 
@@ -45,7 +47,8 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 | | 投机解码 | ![支持][yes] | MTP 与历史片段匹配，支持贪心和随机采样 |
 | | EAGLE、DFlash 投机解码 | ![暂不支持][no] | 草稿来源限定为模型自带的 MTP 和历史片段 |
 | | 解码图捕获与回放 | ![支持][yes] | 使用昇腾 ACL 图，`--eager` 可关闭图回放 |
-| | KV 缓存卸载 | ![暂不支持][no] | KV 页保存在 NPU 上，不支持卸载到 CPU 或外部存储 |
+| | 前缀 KV 缓存卸载 | ![支持][yes] | [DRAM 和本地 SSD](docs/kv_pool.md) 保留已提交的前缀 KV 与线性注意力检查点，按需恢复 |
+| | 活动请求换出、跨实例共享 | ![暂不支持][no] | 活动解码仍依赖 HBM，缓存仅在本服务进程内复用 |
 | [部署](docs/installation.md) | 张量并行（TP） | ![支持][yes] | 固定单机 TP4，四张 910B4 协同推理 |
 | | 数据与流水线并行 | ![暂不支持][no] | 未内置数据并行（DP）或流水线并行（PP） |
 | | 预填充与解码分离 | ![暂不支持][no] | 两阶段在同一组设备上执行 |
@@ -81,6 +84,8 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 [no]: docs/assets/unsupported.svg
 
 ## 与 vLLM-Ascend 的性能对比
+
+以下是引入 DRAM 和 SSD 前的历史数据。复现该存储配置需加 `--dram-mib 0 --ssd-mib 0`。启用主机缓存时，运行内存会随前缀换出而增长，表中内存峰值不适用于已填充的缓存池。
 
 在同一台配备 4 张 Ascend 910B4 的服务器上，QwenInfer 的单卡输出吞吐为 vLLM-Ascend 基线的 **2.22–3.18 倍**。按平均时延降低至少 60% 的目标，首词时延（TTFT）有 6/7 档达标，后续每个输出 token 的平均时延（TPOT）有 2/7 档达标。两项同时达标的两档均为 2048 个输入 token，并发分别为 4 和 16。
 

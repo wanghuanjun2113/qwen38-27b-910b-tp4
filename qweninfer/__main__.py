@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 
 from qweninfer.api.server import serve
+from qweninfer.cache.resources import AUTO, limit
 from qweninfer.config import LIB_DIR
 from qweninfer.engine.scheduler import WIDTHS
 
@@ -23,6 +24,21 @@ def main():
         type=int,
         default=16,
         help="maximum retained prefixes per TP group",
+    )
+    parser.add_argument(
+        "--dram-mib",
+        type=limit,
+        default=AUTO,
+        help="TP-wide DRAM prefix budget in MiB, auto=70%% of available memory, 0 disables",
+    )
+    parser.add_argument(
+        "--ssd-mib",
+        type=limit,
+        default=AUTO,
+        help="TP-wide SSD prefix budget in MiB, auto=80%% of available space, 0 disables",
+    )
+    parser.add_argument(
+        "--ssd-dir", type=Path, help="local directory for anonymous SSD cache files"
     )
     parser.add_argument("--width", type=int, choices=WIDTHS, default=32)
     parser.add_argument("--chunk", type=int, default=18432)

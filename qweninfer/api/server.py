@@ -76,13 +76,22 @@ class Service:
         self.disconnects = self.slow = self.io_timeouts = 0
         self.preparing = asyncio.Semaphore(8)
         self.failed = False
-        self.driver = self.busy_since = self.native_job = None
+        self.driver = self.busy_since = self.native_job = self.spill = None
+        self.waiting_for_pool = False
         self.queue = Queue(
             args.pages,
             args.width,
             args.chunk,
             getattr(args, "prefix_checkpoints", 0) if self.keys or self.single else 0,
         )
+        if self.queue.prefix.capacity and (
+            getattr(args, "dram_mib", 0) or getattr(args, "ssd_mib", 0)
+        ):
+            from qweninfer.cache.pool import PrefixPool
+
+            self.queue.prefix.pool = PrefixPool.create(
+                runtime, self.queue.counters, args
+            )
         self.policy_id, self.queue.select = policy_snapshot(args.chunk, args.width)
         self.previous_policy = None
         self.wake = asyncio.Event()
@@ -109,15 +118,18 @@ class Service:
         self.wake.set()
         # A thread in prepare()/execute() still borrows the slots, page table
         # and masks. Notify clients now, release those objects at the fence.
-        if self.native_job is not None and not self.native_job.done():
-            self.native_job.add_done_callback(self.release_failed)
+        jobs = [j for j in (self.native_job, self.spill) if j is not None]
+        if any(not j.done() for j in jobs):
+            asyncio.gather(*jobs, return_exceptions=True).add_done_callback(
+                self.release_failed
+            )
         else:
             self.release_failed()
 
     def release_failed(self, work=None):
         if work is not None and not work.cancelled():
             work.exception()
-        self.native_job = None
+        self.native_job = self.spill = None
         for r in tuple(self.queue.active.values()):
             self.queue.release(r)
         self.queue.prefix.clear()
@@ -143,8 +155,35 @@ class Service:
                     self.queue.release(r)
                 terminate(r, "slow")
 
+    async def wait_for_pool(self, future):
+        self.busy_since = time.monotonic()
+        self.waiting_for_pool = True
+        try:
+            return await asyncio.shield(future)
+        finally:
+            self.waiting_for_pool = False
+            self.busy_since = None
+
     async def _drive(self):
+        loop = asyncio.get_running_loop()
+        pool = self.queue.prefix.pool
+        backup = ()
         while not self.failed:
+            if self.spill is not None and (
+                self.spill.done() or not self.queue.stable_decode()
+            ):
+                if pool.backing:
+                    pool.cancel_backup = True
+                await self.wait_for_pool(self.spill)
+                self.spill = None
+                if self.failed:
+                    return
+            if backup:
+                if self.spill is None and self.queue.stable_decode():
+                    pool.backing = len(backup)
+                    pool.cancel_backup = False
+                    self.spill = loop.run_in_executor(None, pool.back_up, backup)
+                backup = ()
             try:
                 step = self.queue.schedule()
             except PolicyError as error:
@@ -155,6 +194,24 @@ class Service:
                 self.last_update = dict(ok=False, reason="runtime policy rollback")
                 print("policy rollback", self.policy_id[:12], repr(error), flush=True)
                 continue
+            if pool is not None and self.spill is None and (pool.load or pool.retired):
+                if not pool.load and pool.can_overlap(
+                    step, self.queue.writable_pages()
+                ):
+                    self.queue.counters["kv_pool_overlap"] += 1
+                    self.spill = loop.run_in_executor(None, pool.exchange)
+                else:
+                    if not pool.load:
+                        self.queue.counters["kv_pool_serial"] += 1
+                    self.native_job = loop.run_in_executor(None, pool.exchange)
+                    loaded = await self.wait_for_pool(self.native_job)
+                    self.native_job = None
+                    if self.failed:
+                        return
+                    if pool.load:
+                        self.queue.prefix.finish_promotion(loaded)
+                    if step is None:
+                        continue
             if step is not None:
                 if self.trace:
                     start = time.monotonic_ns()
@@ -163,9 +220,7 @@ class Service:
                     prior = max(r.done for r in step.rows)
                     before = self.queue.counters["generation_tokens"]
                 self.busy_since = time.monotonic()
-                self.native_job = asyncio.get_running_loop().run_in_executor(
-                    None, self.native.run, step
-                )
+                self.native_job = loop.run_in_executor(None, self.native.run, step)
                 ids, logits = await asyncio.shield(self.native_job)
                 self.native_job = None
                 self.busy_since = None
@@ -173,6 +228,8 @@ class Service:
                     return
                 self.steps += 1
                 self.deliver(step, ids, logits)
+                if pool is not None and pool.dram.capacity and step.prefill:
+                    backup = self.queue.backup_candidates(step.rows[0])
                 if self.trace:
                     us = (time.monotonic_ns() - start) // 1000
                     emitted = self.queue.counters["generation_tokens"] - before
@@ -200,7 +257,9 @@ class Service:
                     ok = False
                 else:
                     # Even a failed probe of a replacement can write into the page pool.
-                    self.queue.prefix.clear()
+                    await self.clear_cache()
+                    if self.failed:
+                        return
                     ok = await asyncio.to_thread(self.native.reload)
                     if ok and policy_id != self.policy_id:
                         self.previous_policy = self.policy_id, self.queue.select
@@ -213,24 +272,43 @@ class Service:
             self.wake.clear()
             await self.wake.wait()
 
+    async def clear_cache(self):
+        # Remove all visibility on the event loop. Large unmaps and anonymous
+        # file truncation can take seconds and must not stall other endpoints.
+        prefix = self.queue.prefix
+        items = prefix.clear(defer_close=True)
+        if items:
+            await asyncio.to_thread(prefix.pool.close, items)
+
     async def reset_prefix_cache(self, req):
         if self.keys:
             return failure(
                 403, "global cache reset is disabled in tenant mode", "forbidden"
             )
         q = self.queue
-        if q.active or q.pending or self.held or self.updating:
+        if self.spill is not None and not (q.active or q.pending):
+            await asyncio.shield(self.spill)
+        if (
+            self.native_job is not None
+            or (self.spill is not None and not self.spill.done())
+            or q.active
+            or q.pending
+            or self.held
+            or self.updating
+        ):
             return web.json_response({"error": "server busy"}, status=409)
-        q.prefix.clear()
+        await self.clear_cache()
         return web.json_response({"ok": True})
 
     def unavailable(self):
         if self.failed or not self.driver or self.driver.done():
             return "driver_unavailable"
-        if (
-            self.busy_since
-            and time.monotonic() - self.busy_since >= self.health_timeout
-        ):
+        since = self.busy_since
+        if self.waiting_for_pool:
+            # A long swap makes progress segment by segment. Background I/O
+            # must never hide a stalled model step.
+            since = max(since, self.queue.prefix.pool.progress)
+        if since and time.monotonic() - since >= self.health_timeout:
             return "no_progress"
         return None
 

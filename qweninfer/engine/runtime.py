@@ -131,6 +131,18 @@ class Runtime:
         self.lib.initialize.argtypes = [ct.c_char_p] * 4 + [I, I, I]
         self.lib.state_sizes.argtypes = [ct.POINTER(ct.c_size_t)]
         self.lib.state_sizes.restype = None
+        self.lib.prefix_layout.argtypes = [ct.POINTER(ct.c_size_t)]
+        self.lib.prefix_layout.restype = None
+        self.lib.transfer_prefix.argtypes = [
+            I,
+            I,
+            ct.POINTER(I),
+            I,
+            ct.c_void_p,
+            ct.c_size_t,
+            ct.POINTER(ct.c_uint32),
+        ]
+        self.lib.transfer_prefix.restype = I
         self.lib.execute.argtypes = [
             ct.POINTER(Input),
             ct.POINTER(I),
@@ -153,6 +165,23 @@ class Runtime:
         self.position_table = None
         self.revision = None
         self.ref = None
+
+    def prefix_layout(self):
+        sizes = (ct.c_size_t * 2)()
+        self.lib.prefix_layout(sizes)
+        if not sizes[0]:
+            raise RuntimeError("KV pool requires ARMv8 CRC32 instructions")
+        return tuple(sizes)
+
+    def transfer_prefix(self, restore, frame, pages, data):
+        ids = (I * len(pages))(*pages)
+        address = ct.addressof(ct.c_char.from_buffer(data))
+        checks = (ct.c_uint32 * 16)()
+        if self.lib.transfer_prefix(
+            restore, frame, ids, len(ids), address, len(data), checks
+        ):
+            raise RuntimeError("invalid native prefix transfer")
+        return bytes(checks)
 
     def watch_failures(self, fd):
         self.lib.watch_failures(fd)
@@ -183,6 +212,15 @@ class Runtime:
             if (a.cache / f"images/{i}.bin").stat().st_size != n:
                 raise ValueError("incomplete weight image")
         self.revision, path = self.snapshot()
+        frames = getattr(a, "prefix_checkpoints", 0)
+        # A spare destination lets the next prefill run while its victim is
+        # being copied. It does not increase the number of reusable prefixes.
+        if (
+            frames
+            and (getattr(a, "single_tenant", False) or getattr(a, "tenant_keys", None))
+            and (getattr(a, "dram_mib", 0) or getattr(a, "ssd_mib", 0))
+        ):
+            frames += 1
         if self.lib.initialize(
             os.fsencode(a.cache / "images"),
             os.fsencode(a.cache / "obj"),
@@ -190,7 +228,7 @@ class Runtime:
             os.fsencode(OPS_DIR / "lib/w8.so"),
             a.pages,
             not a.eager,
-            getattr(a, "prefix_checkpoints", 0),
+            frames,
         ):
             raise RuntimeError("native setup failed")
         self.initialized = True

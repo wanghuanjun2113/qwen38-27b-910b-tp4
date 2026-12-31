@@ -261,6 +261,40 @@ class Queue:
         fork = self.width > 1 and hit.following != r.prompt[n * PAGE]
         return hit, n - int(fork)
 
+    def writable_pages(self):
+        # Unfinished prefills may write a forked tail. A decoding request has
+        # already committed every full page preceding its current position.
+        return {
+            p
+            for r in self.active.values()
+            for p in (r.pages[r.done // PAGE :] if r.out else r.pages)
+        }
+
+    def backup_candidates(self, r):
+        if r.slot < 0 or not r.out or len(self.prefix.entries) < self.prefix.capacity:
+            return ()
+        if r.limit - len(r.out) <= self.width or not self.stable_decode():
+            return ()
+        return tuple(
+            e
+            for e in self.prefix.entries.values()
+            if e.pending < 0
+            and e.scope == r.scope
+            and r.cached < len(e.key) // 4
+            and r.key.startswith(e.key)
+        )
+
+    def stable_decode(self):
+        """No lookup, page allocation, checkpoint write or prefill on this step."""
+        return (
+            not self.pending
+            and bool(self.active)
+            and all(
+                not r.cancelled and r.out and r.done + WIDTH <= PAGE * len(r.pages)
+                for r in self.active.values()
+            )
+        )
+
     def schedule(self):
         for r in tuple(self.active.values()):
             if r.cancelled:
@@ -278,6 +312,12 @@ class Queue:
             hit, share = self.match(r)
             largest = not owner or self.promise(r) > self.promise(owner)
             need = n + (r.capacity - n if largest else reserve)
+            if (
+                self.prefix.pool is not None
+                and r.key
+                and self.prefix.promote(r, hit, need, self.width > 1)
+            ):
+                return None
             if not self.prefix.ensure(need - share, hit):
                 if not hit or not self.prefix.ensure(need):
                     break
@@ -558,4 +598,6 @@ class Queue:
             lines.append(
                 f'engine:draft_tokens_per_pos_total{{position="{pos}"}} {self.offered_per_position[pos]}'
             )
+        if self.prefix.pool is not None:
+            lines.extend(self.prefix.pool.metrics())
         return "\n".join(lines) + "\n"

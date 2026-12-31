@@ -24,6 +24,7 @@ class PrefixCache:
         self.capacity = frames
         self.counters = counters
         self.entries = OrderedDict()
+        self.pool = None
         self.free = list(reversed(range(pages)))
         self.refs = [0] * pages
         self.live = Counter()
@@ -53,7 +54,14 @@ class PrefixCache:
         for e in self.entries.values():
             if e is not protect and not e.pins:
                 del self.entries[e.frame]
+                start = len(self.free)
                 self.release(e.pages, False)
+                if self.pool is not None and e.pending < 0 and self.pool.retire(e):
+                    # Prefer untouched pages until the copy fence. Under memory
+                    # pressure reuse is legal, but requires a synchronous spill.
+                    released = self.free[start:]
+                    del self.free[start:]
+                    self.free[:0] = released
                 self.counters["prefix_evictions"] += 1
                 return True
         return False
@@ -66,12 +74,66 @@ class PrefixCache:
                 return False
         return True
 
-    def clear(self):
+    def clear(self, *, defer_close=False):
         if any(e.pins for e in self.entries.values()):
             raise RuntimeError("prefix restoration pending")
         for e in self.entries.values():
             self.release(e.pages, False)
         self.entries.clear()
+        if self.pool is not None:
+            if self.pool.load:
+                self.release(self.pool.load[2].pages, False)
+            items = self.pool.detach()
+            if defer_close:
+                return items
+            self.pool.close(items)
+
+    def reserve_frame(self):
+        if len(self.entries) == self.capacity and not self.evict():
+            return 0
+        if self.pool is not None:
+            retired = {e.frame for e in self.pool.retired}
+            for i in range(1, self.capacity + 2):
+                if i not in self.entries and i not in retired:
+                    return i
+        return next(i for i in range(1, self.capacity + 1) if i not in self.entries)
+
+    def promote(self, r, hit, need, speculative):
+        """Reserve private destinations. Re-enter normal admission after the copy."""
+        found = self.pool.find(r, len(hit.key) if hit else 0)
+        if not found:
+            return False
+        tier, item = found
+        count = len(item.key) // (4 * PAGE)
+        fork = speculative and item.following != r.prompt[count * PAGE]
+        # Account for a possible private MTP tail in addition to the usual
+        # per-request growth guarantee. A busy pool may always fall back to HBM.
+        if not self.ensure(need + int(fork), hit):
+            return False
+        # Prefer free pages to pages just released by the frame victim.
+        # This permits the next prefill to overlap the displaced snapshot.
+        pages = tuple(self.free.pop() for _ in range(count))
+        frame = self.reserve_frame()
+        if not frame:
+            self.free.extend(reversed(pages))
+            return False
+        self.retain(pages, False)
+        self.pool.load = (
+            tier,
+            item,
+            Entry(frame, item.scope, item.key, pages, item.following),
+        )
+        return True
+
+    def finish_promotion(self, success):
+        entry = self.pool.load[2]
+        self.pool.load = None
+        if success:
+            self.entries[entry.frame] = entry
+        else:
+            # A partial copy is never indexed. Its pages are safe to reuse
+            # only after all four ranks have finished the attempted import.
+            self.release(entry.pages, False)
 
     def match(self, r):
         if not self.capacity or r.namespace is None or len(r.prompt) <= PAGE:
@@ -152,10 +214,8 @@ class PrefixCache:
                 break
         if shared > r.done:
             end = shared
-        if len(self.entries) == self.capacity and not self.evict():
-            return width, 0
-        frame = next(i for i in range(1, self.capacity + 1) if i not in self.entries)
-        return end - r.done, frame
+        frame = self.reserve_frame()
+        return (end - r.done, frame) if frame else (width, 0)
 
     def publish(self, r, frame, end):
         # The native step has synchronized every rank. No speculative rows are indexed.
