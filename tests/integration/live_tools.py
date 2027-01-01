@@ -13,6 +13,11 @@ from collections import Counter
 
 import openai
 
+if __package__:
+    from .endpoints import endpoint
+else:
+    from endpoints import endpoint
+
 
 def obj(**fields):
     return {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
@@ -397,7 +402,7 @@ async def main(opts):
     modes = [True, False] if opts.mode == "both" else [opts.mode == "stream"]
     batch = list(cases(opts.smoke))
     async with openai.AsyncOpenAI(
-        base_url=f"http://127.0.0.1:{opts.port}/v1",
+        base_url=f"http://127.0.0.1:{opts.port}{endpoint('/v1')}",
         api_key="local-probe",
         max_retries=0,
         timeout=180,

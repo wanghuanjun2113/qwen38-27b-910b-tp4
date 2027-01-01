@@ -145,6 +145,59 @@ class CommercialAPI(unittest.IsolatedAsyncioTestCase):
             headers={"Authorization": "Bearer " + auth} if auth else {},
         )
 
+    async def test_api_prefix_endpoints(self):
+        base = "/rest/netrsn/v1/netrsn-qwenlarge"
+        await self.start(api_prefix=base + "/", single_tenant=True)
+        for route, key in (("/health", "ready"), ("/live", "alive"), ("/models", "data")):
+            res = await self.client.get(base + route + "?probe=1")
+            self.assertEqual(res.status, 200)
+            self.assertTrue((await res.json())[key])
+        self.assertIn("engine:inflight", await (await self.client.get(base + "/metrics")).text())
+        chat = {"messages": [{"role": "user", "content": "hello"}], "max_tokens": 2}
+        text = {"prompt": [17], "max_tokens": 2}
+        for suffix, body, other in (("/chat/completions", chat, text), ("/completions", text, chat)):
+            res = await self.client.post(base + "/tokenize", json=body)
+            ids = await res.json()
+            self.assertEqual(len(ids["tokens"]), ids["count"])
+            url = base + suffix
+            res = await self.client.post(url, json=body)
+            self.assertEqual((await res.json())["usage"]["prompt_tokens"], ids["count"])
+            res = await self.client.post(url, json=dict(body, stream=True))
+            self.assertTrue((await res.text()).strip().endswith("data: [DONE]"))
+            self.assertEqual((await self.client.post(url, json=other)).status, 400)
+        res = await self.client.post(base + "/reset_prefix_cache", json={})
+        self.assertTrue((await res.json())["ok"])
+        for route in ("/health", "/live", "/metrics", "/v1/models", base + "/v1/models"):
+            self.assertEqual((await self.client.get(route)).status, 404)
+        for route in (
+            "/tokenize", "/reset_prefix_cache", "/v1/chat/completions",
+            "/v1/completions", base + "/v1/chat/completions",
+        ):
+            self.assertEqual((await self.client.post(route, json=chat)).status, 404)
+        self.assertEqual((await self.client.get(base + "/chat/completions")).status, 405)
+
+    async def test_api_prefix_tenants(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            keys = Path(tmp) / "keys"
+            keys.write_text('{"k":"tenant"}')
+            await self.start(api_prefix="/team.x/a_b-1", tenant_keys=keys)
+            base = "/team.x/a_b-1"
+            self.assertEqual((await self.client.post(base + "/reset_prefix_cache")).status, 403)
+            for route in ("/tokenize", "/completions", "/chat/completions"):
+                self.assertEqual((await self.client.post(base + route, json={})).status, 401)
+            path = Path(tmp) / "unsupported.log"
+            with patch.object(unsupported, "LOG_FILE", path):
+                res = await self.client.post(
+                    base + "/tokenize?private=yes",
+                    json={"prompt": [17], "new_option": "private"},
+                    headers={"Authorization": "Bearer k"},
+                )
+                self.assertEqual(res.status, 200)
+            log = json.loads(path.read_text())
+            self.assertEqual(log["path"], base + "/tokenize")
+            self.assertEqual(log["fields"], ["new_option"])
+            self.assertNotIn("private", path.read_text())
+
     async def test_anonymous_has_no_shared_state(self):
         await self.start()
         for _ in range(2):

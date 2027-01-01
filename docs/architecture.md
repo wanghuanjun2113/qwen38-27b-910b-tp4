@@ -23,7 +23,7 @@ flowchart TD
     L --> A
 ```
 
-1. [Service](../qweninfer/api/server.py) 在事件循环中处理 HTTP。分词与视觉处理交给工作线程。工具网关由 [请求规范化](../qweninfer/api/tool_calling/request.py) 和 [输出解析](../qweninfer/api/tool_calling/parser.py) 组成。
+1. [Service](../qweninfer/api/server.py) 在事件循环中处理 HTTP。注册时按[前缀规则](api.md#八个路由)生成外部地址，将原接口标识绑定到处理函数，分词、聊天和文本校验沿用原有规则。分词与视觉处理交给工作线程。工具网关由 [请求规范化](../qweninfer/api/tool_calling/request.py) 和 [输出解析](../qweninfer/api/tool_calling/parser.py) 组成。
 2. [Queue](../qweninfer/engine/scheduler.py) 管理 Request、Step、活动槽、页分配与接受位置。[policy.py](../qweninfer/engine/policy.py) 负责选择预填充或解码步宽。[前缀目录](../qweninfer/cache/prefix_cache.py) 处理作用域、复用、引用计数和撤销。[PrefixPool](../qweninfer/cache/pool.py) 可在解码时提前备份只读前缀，显存目录淘汰时按容量换出到 DRAM 或 SSD。命中时先恢复完整 KV 和线性状态，四卡校验完成后再发布，详见[分层缓存](kv_pool.md)。
 3. [Runtime](../qweninfer/engine/runtime.py) 以 C ABI 调用 [core.cpp](../csrc/runtime/core.cpp)。四个线程各绑定一张卡，权重、KV 和通信域常驻。[plan.cpp](../csrc/model/plan.cpp) 编排投影、线性注意力、全注意力和 MTP。[sampling.hpp](../csrc/sampling/sampling.hpp) 处理温度、Top-K 和 Top-P。
 4. 投机验证后，仅将有效前缀与纠正词提交。解码保留一份活动线性状态并按实际接受边界回放。每个请求独立处理 UTF-8 和停止词。[ReasoningParser](../qweninfer/api/reasoning.py) 与工具解析器共享标签和 Markdown 状态，只在思考块之外识别实际调用。JSON 与 SSE 共享同一份增量结果。
@@ -42,4 +42,4 @@ python3 scripts/replace.py "$CONTAINER" 19094 policy /path/to/policy.py
 python3 scripts/replace.py "$CONTAINER" 19094 plan /path/to/plan.so
 ```
 
-[替换工具](../scripts/replace.py) 根据容器挂载确认安装目录并发送 SIGHUP。服务排空旧请求并清空前缀，切换执行计划时重建图并运行模型探针。设备致命异常需重新启动。
+[替换工具](../scripts/replace.py) 根据容器挂载确认安装目录，从目标容器的 `API_PREFIX` 确定健康检查地址，并发送 SIGHUP。服务排空旧请求并清空前缀，切换执行计划时重建图并运行模型探针。设备致命异常需重新启动。

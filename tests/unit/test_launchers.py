@@ -19,8 +19,8 @@ class StartOptions(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        for name in ("start.sh", "configs/default.env"):
-            (self.root / name).parent.mkdir(exist_ok=True)
+        for name in ("start.sh", "configs/default.env", "qweninfer/api/paths.py"):
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / name, self.root / name)
         # Replace just the Docker boundary. Never touch a host device or lock.
         docker = self.root / "docker"
@@ -59,6 +59,40 @@ class StartOptions(unittest.TestCase):
             self.launch("--devices", "0,1,2,3", "--port", 19090)[-3:],
             ["19090", "0,1,2,3", "128-255"],
         )
+
+    def test_api_prefix(self):
+        (self.root / "docker/run.sh").write_text('echo "$API_PREFIX"\n')
+        self.assertEqual(self.launch(), ["/rest/netrsn/v1/netrsn-qwenlarge"])
+        self.assertEqual(self.launch(API_PREFIX="/test/a/"), ["/test/a"])
+        self.assertEqual(self.launch(API_PREFIX=""), [])
+        self.assertEqual(self.launch("--api-prefix=/team/"), ["/team"])
+        self.assertEqual(self.launch("--api-prefix", "", API_PREFIX="/test"), [])
+        self.assertEqual(self.launch("--api-prefix", "/p/v1///", API_PREFIX="/a"), ["/p/v1"])
+        self.launch("--api-prefix", valid=False)
+        for bad in (
+            "relative", "/", "//host", "/a//b", "/.", "/a/../b", "/x?a",
+            "/{id}", "/a\nb", "/a b", "/a#b", "/a\\b", "/bad%2Fpath",
+        ):
+            self.launch("--api-prefix", bad, valid=False)
+
+    def test_python_api_prefix(self):
+        from qweninfer.__main__ import main
+
+        for flags, want in (([], ""), (["--api-prefix", "/prefix/"], "/prefix")):
+            with (
+                patch.object(sys, "argv", ["qweninfer", *flags]),
+                patch("qweninfer.__main__.serve", new_callable=AsyncMock) as serve,
+            ):
+                main()
+                self.assertEqual(serve.await_args.args[0].api_prefix, want)
+        with (
+            patch.object(sys, "argv", ["qweninfer", "--api-prefix", "/bad%2fpath"]),
+            patch("sys.stderr"),
+            patch("qweninfer.__main__.serve", new_callable=AsyncMock) as serve,
+            self.assertRaises(SystemExit),
+        ):
+            main()
+        serve.assert_not_awaited()
 
     def test_thinking_options(self):
         (self.root / "docker/run.sh").write_text('echo "$ENABLE_THINKING"\n')

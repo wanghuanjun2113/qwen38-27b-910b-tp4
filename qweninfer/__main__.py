@@ -3,6 +3,7 @@ import asyncio
 import math
 from pathlib import Path
 
+from qweninfer.api.paths import normalize_prefix
 from qweninfer.api.server import serve
 from qweninfer.cache.resources import AUTO, limit
 from qweninfer.config import LIB_DIR
@@ -15,6 +16,12 @@ def main():
     parser.add_argument("--cache", type=Path, default=Path("/cache"))
     parser.add_argument("--plan", type=Path, default=LIB_DIR / "plan.so")
     parser.add_argument("--port", type=int, default=19090)
+    parser.add_argument(
+        "--api-prefix",
+        type=normalize_prefix,
+        default="",
+        help="base path for all routes, replacing /v1 (empty keeps legacy paths)",
+    )
     parser.add_argument("--pages", type=int, default=6849)
     parser.add_argument(
         "--enable-prefix-caching", action=argparse.BooleanOptionalAction, default=True

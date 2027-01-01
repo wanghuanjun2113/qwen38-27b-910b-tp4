@@ -1,6 +1,6 @@
 # Reasoning Parser
 
-QwenInfer 可以把 Qwen3.8 输出的思考内容和最终回答分开。此功能只处理已提交的模型输出，适用于普通解码、投机解码、采样和工具调用。两个请求开关均位于 `/v1/chat/completions` 的 JSON 顶层。`/tokenize` 接受同样的聊天请求，文本补全 `/v1/completions` 不接受这两个开关。
+QwenInfer 可以把 Qwen3.8 输出的思考内容和最终回答分开。此功能只处理已提交的模型输出，适用于普通解码、投机解码、采样和工具调用。两个请求开关均位于[聊天接口](api.md#八个路由)的 JSON 顶层。分词接口接受同样的聊天请求，文本补全不接受这两个开关。
 
 ## 选择输出方式
 
@@ -30,7 +30,7 @@ QwenInfer 可以把 Qwen3.8 输出的思考内容和最终回答分开。此功�
 ## 非流式
 
 ```bash
-curl -fsS http://127.0.0.1:19094/v1/chat/completions \
+curl -fsS http://127.0.0.1:19094/rest/netrsn/v1/netrsn-qwenlarge/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"model":"qwen3.6","messages":[{"role":"user","content":"计算 17+25，只输出数字。"}],"enable_reasoning_parser":true,"include_reasoning":true,"chat_template_kwargs":{"enable_thinking":true,"reasoning_effort":"low"},"temperature":0,"max_tokens":768}'
 ```

@@ -42,7 +42,16 @@ def main():
     root = mounts.get("/data")
     if not info["State"]["Running"] or not root or mounts.get("/engine") != root / "app":
         raise SystemExit("Expected a running QwenInfer container with /data and /engine mounts")
-    url = f"http://127.0.0.1:{args.port}/health"
+    # The running container owns the prefix. Older launchers did not set one.
+    prefix = next(
+        (
+            v.removeprefix("API_PREFIX=")
+            for v in info["Config"]["Env"]
+            if v.startswith("API_PREFIX=")
+        ),
+        "",
+    )
+    url = f"http://127.0.0.1:{args.port}{prefix}/health"
 
     def status():
         try:

@@ -2,11 +2,13 @@
 set -euo pipefail
 usage() {
     cat <<'HELP'
-Usage: ./start.sh [--model /absolute/path] [--devices 4,5,6,7] [--port N]
+Usage: ./start.sh [--model /absolute/path] [--devices 4,5,6,7] [--port N] [--api-prefix PATH]
                   [--single-tenant | --no-single-tenant | --tenant-keys FILE]
                   [--enable-thinking | --no-enable-thinking]
                   [--pages N] [--width N] [--chunk N] [--prefix-checkpoints N] [--eager]
                   [--dram-mib auto|N] [--ssd-mib auto|N] [--ssd-dir /absolute/path]
+All routes use /rest/netrsn/v1/netrsn-qwenlarge by default. Set API_PREFIX
+or pass --api-prefix PATH to override. Use --api-prefix '' for legacy paths.
 Thinking is off by default. A request can override the server setting.
 The TP4 prefix pool uses available DRAM on demand (default: auto, 70%).
 SSD is off by default. Use --ssd-mib auto for 80% of the largest free SSD
@@ -23,6 +25,8 @@ while (( $# )); do
     case "$1" in
         --model) MODEL_DIR=${2:?missing model};shift;;
         --port) PORT=${2:?missing port};shift;;
+        --api-prefix) (( $# >= 2 )) || die "missing API prefix";export API_PREFIX="$2";shift;;
+        --api-prefix=*) export API_PREFIX="${1#*=}";;
         --devices) DEVICES=${2:?missing devices};shift;;
         --pages) PAGES=${2:?missing pages};shift;;
         --width) WIDTH=${2:?missing width};shift;;
@@ -41,6 +45,7 @@ while (( $# )); do
     esac
     shift
 done
+API_PREFIX=$(python3 -IB "$root/qweninfer/api/paths.py")
 [[ $PORT =~ ^[1-9][0-9]{0,4}$ ]] && ((PORT<=65535)) || die "invalid port"
 [[ $PAGES =~ ^[1-9][0-9]{3,4}$ ]] && ((PAGES>=1025)) || die "invalid pages"
 case "$DEVICES" in

@@ -16,8 +16,10 @@ import time
 import openai
 
 if __package__:
+    from .endpoints import endpoint
     from .live_tools import TOOLS, decode, named
 else:
+    from endpoints import endpoint
     from live_tools import TOOLS, decode, named
 
 
@@ -62,7 +64,9 @@ def body(prompt=PROMPT, thinking=True, **opts):
 def tokenize(port, data):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
     try:
-        conn.request("POST", "/tokenize", json.dumps(data), {"Content-Type": "application/json"})
+        conn.request(
+            "POST", endpoint("/tokenize"), json.dumps(data), {"Content-Type": "application/json"}
+        )
         response = conn.getresponse()
         check(response.status == 200, "tokenize status")
         return json.load(response)["tokens"]
@@ -212,7 +216,7 @@ def validate(result, mode, expected, ids):
 async def main(opts):
     records, reference, seen, token_ids = [], {}, set(), {}
     async with openai.AsyncOpenAI(
-        base_url=f"http://127.0.0.1:{opts.port}/v1",
+        base_url=f"http://127.0.0.1:{opts.port}{endpoint('/v1')}",
         api_key="local-probe",
         max_retries=0,
         http_client=openai.DefaultAsyncHttpxClient(trust_env=False, follow_redirects=False, timeout=90),

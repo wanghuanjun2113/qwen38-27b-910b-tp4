@@ -22,7 +22,10 @@ if args.image:
         parser.error("Expected an image")
     payload = base64.b64encode(args.image.read_bytes()).decode("ascii")
     content.insert(0, {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{payload}"}})
-with OpenAI(base_url="http://127.0.0.1:19094/v1", api_key=os.getenv("OPENAI_API_KEY", "local")) as client:
+with OpenAI(
+    base_url=os.getenv("OPENAI_BASE_URL", "http://127.0.0.1:19094/rest/netrsn/v1/netrsn-qwenlarge"),
+    api_key=os.getenv("OPENAI_API_KEY", "local"),
+) as client:
     reply = client.chat.completions.create(
         model="qwen3.6", messages=[{"role": "user", "content": content}],
         max_tokens=256, stream=args.stream, temperature=args.temperature, top_p=args.top_p,

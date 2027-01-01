@@ -62,7 +62,7 @@
 ## 指标
 
 ```bash
-curl -fsS http://127.0.0.1:19094/metrics | grep -E 'kv_pool_|prefix_cache_hits|prefill_tokens'
+curl -fsS http://127.0.0.1:19094/rest/netrsn/v1/netrsn-qwenlarge/metrics | grep -E 'kv_pool_|prefix_cache_hits|prefill_tokens'
 ```
 
 两层分别以 `engine:kv_pool_dram_` 和 `engine:kv_pool_ssd_` 开头。关闭整个扩展时省略这些指标。
@@ -85,4 +85,4 @@ API 的 `usage.prompt_tokens_details.cached_tokens` 表示当前请求实际跳�
 
 [宿主脚本](../docker/run.sh)只将新建的私有子目录挂入容器的 `/kv-ssd`。缓存文件匿名、按进程隔离，退出后不跨重启复用。内容未经加密，请将 SSD 视为含敏感模型状态的受信任存储。`--no-single-tenant` 且无租户密钥，或 `--prefix-checkpoints 0` 时关闭所有跨请求复用。
 
-专用单租户实例空闲时可调用 `POST /reset_prefix_cache`。它等待在途换出，移除三层索引，在工作线程释放映射和文件后返回。累计计数不变。多租户模式禁止全局重置。热更新清空三层缓存，服务重启后重新计算容量。验证步骤见[真机测试](../tests/README.md#三级前缀缓存)。
+专用单租户实例空闲时可调用[当前前缀下的缓存重置接口](api.md#八个路由)。它等待在途换出，移除三层索引，在工作线程释放映射和文件后返回。累计计数不变。多租户模式禁止全局重置。热更新清空三层缓存，服务重启后重新计算容量。验证步骤见[真机测试](../tests/README.md#三级前缀缓存)。

@@ -8,6 +8,11 @@ import http.client
 import json
 import time
 
+if __package__:
+    from .endpoints import endpoint
+else:
+    from endpoints import endpoint
+
 
 def main(port):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=120)
@@ -15,7 +20,7 @@ def main(port):
     def call(path, body=None):
         conn.request(
             "GET" if body is None else "POST",
-            path,
+            endpoint(path),
             None if body is None else json.dumps(body),
             {"Content-Type": "application/json"},
         )

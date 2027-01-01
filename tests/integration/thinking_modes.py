@@ -5,6 +5,11 @@ import http.client
 import json
 from concurrent.futures import ThreadPoolExecutor
 
+if __package__:
+    from .endpoints import endpoint
+else:
+    from endpoints import endpoint
+
 CHAT = "/v1/chat/completions"
 MESSAGES = [
     {"role": "user", "content": "Calculate 17 + 25. Reply with only the number."}
@@ -15,7 +20,7 @@ def post(port, path, body, status=200):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
     try:
         conn.request(
-            "POST", path, json.dumps(body), {"Content-Type": "application/json"}
+            "POST", endpoint(path), json.dumps(body), {"Content-Type": "application/json"}
         )
         response = conn.getresponse()
         payload = response.read()

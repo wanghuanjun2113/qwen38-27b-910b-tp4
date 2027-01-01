@@ -6,6 +6,11 @@ import json
 
 import aiohttp
 
+if __package__:
+    from .endpoints import endpoint
+else:
+    from endpoints import endpoint
+
 
 async def check(port):
     base = f"http://127.0.0.1:{port}"
@@ -21,12 +26,12 @@ async def check(port):
     async with aiohttp.ClientSession() as client:
 
         async def post(path, body):
-            async with client.post(base + path, json=body) as res:
+            async with client.post(base + endpoint(path), json=body) as res:
                 assert res.status == 200
                 return await res.json()
 
         async def invalid(path, body):
-            async with client.post(base + path, json=body) as res:
+            async with client.post(base + endpoint(path), json=body) as res:
                 assert res.status == 400
                 assert (await res.json())["error"]["type"] == "invalid_request_error"
                 summary["invalid"] += 1
@@ -132,7 +137,7 @@ async def check(port):
                     endings = []
                     marker = 0
                     usage = 0
-                    async with client.post(base + text, json=data) as r:
+                    async with client.post(base + endpoint(text), json=data) as r:
                         assert r.status == 200
                         async for line in r.content:
                             if not line.strip():
@@ -216,7 +221,7 @@ async def check(port):
 
         for seq in (range(32), reversed(range(32))):
             await asyncio.gather(*(mixed(i) for i in seq))
-        async with client.get(base + "/health") as response:
+        async with client.get(base + endpoint("/health")) as response:
             assert response.status == 200
         print(json.dumps(dict(summary, ok=True)))
 

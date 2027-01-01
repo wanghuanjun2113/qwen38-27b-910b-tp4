@@ -5,9 +5,14 @@ import json
 import math
 import os
 import statistics
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from urllib.request import ProxyHandler, Request, build_opener
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from qweninfer.api.paths import DEFAULT_API_PREFIX, api_path, normalize_prefix
 
 
 def request(i, args):
@@ -26,7 +31,7 @@ def request(i, args):
     if key := os.getenv("OPENAI_API_KEY"):
         headers["Authorization"] = "Bearer " + key
     req = Request(
-        f"http://127.0.0.1:{args.port}/v1/completions",
+        f"http://127.0.0.1:{args.port}" + api_path(args.api_prefix, "/v1/completions"),
         json.dumps(body).encode(),
         headers,
     )
@@ -76,6 +81,9 @@ def main():
     parser.add_argument("--output-len", type=int, default=1024)
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--requests", type=int, help="default: 4 times concurrency")
+    parser.add_argument(
+        "--api-prefix", type=normalize_prefix, default=os.getenv("API_PREFIX", DEFAULT_API_PREFIX)
+    )
     args = parser.parse_args()
     if args.requests is None:
         args.requests = 4 * args.concurrency

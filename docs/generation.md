@@ -1,11 +1,11 @@
 # 生成参数与 JSON Schema
 
-`/v1/chat/completions` 与 `/v1/completions` 均支持两种惩罚、JSON 约束、逐词解码、投机解码、非流式与 SSE。思考参数用于聊天接口。模型别名沿用 `qwen3.6`，对应 Qwen3.8-27B-W8A8。
+[聊天和文本补全接口](api.md#八个路由) 均支持两种惩罚、JSON 约束、逐词解码、投机解码、非流式与 SSE。思考参数用于聊天接口。模型别名沿用 `qwen3.6`，对应 Qwen3.8-27B-W8A8。
 
 ## 一个带思考预算的结构化请求
 
 ```bash
-curl -fsS http://127.0.0.1:19094/v1/chat/completions \
+curl -fsS http://127.0.0.1:19094/rest/netrsn/v1/netrsn-qwenlarge/chat/completions \
   -H 'Content-Type: application/json' -d '{
     "model": "qwen3.6",
     "messages": [{"role": "user", "content": "计算 17+25，将整数结果放入 answer 字段。"}],

@@ -5,8 +5,13 @@ import http.client
 import json
 import os
 import random
+import sys
 import time
 import uuid
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from qweninfer.api.paths import DEFAULT_API_PREFIX, api_path, normalize_prefix
 
 
 def post(conn, route, payload):
@@ -20,7 +25,7 @@ def post(conn, route, payload):
     return response
 
 
-def make_request(conn, size):
+def make_request(conn, size, prefix):
     rng = random.Random(3100000 + size)
     rooms = "Olive Cedar Pine Maple Birch Oak Willow Lotus Iris Hazel".split()
     actions = [
@@ -59,7 +64,7 @@ def make_request(conn, size):
             cache_salt=salt,
         )
         payload = json.dumps(body, separators=(",", ":")).encode()
-        return payload, json.load(post(conn, "/tokenize", payload))["count"]
+        return payload, json.load(post(conn, api_path(prefix, "/tokenize"), payload))["count"]
 
     # Calibrate against the actual chat template before starting the clock.
     lo, hi = 0, len(lines)
@@ -75,12 +80,12 @@ def make_request(conn, size):
     return payload
 
 
-def measure(conn, payload):
+def measure(conn, payload, prefix):
     first = finish = usage = None
     parts = []
     done = False
     start = time.perf_counter_ns()
-    with post(conn, "/v1/chat/completions", payload) as response:
+    with post(conn, api_path(prefix, "/v1/chat/completions"), payload) as response:
         for line in response:
             received = time.perf_counter_ns()
             if not line.startswith(b"data:"):
@@ -118,13 +123,16 @@ def measure(conn, payload):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=os.getenv("PORT", "19094"))
+    parser.add_argument(
+        "--api-prefix", type=normalize_prefix, default=os.getenv("API_PREFIX", DEFAULT_API_PREFIX)
+    )
     args = parser.parse_args()
     conn = http.client.HTTPConnection("127.0.0.1", args.port, timeout=90)
     try:
         for size in (2048, 8192):
-            payload = make_request(conn, size)
-            cold, n1, hits1 = measure(conn, payload)
-            warm, n2, hits2 = measure(conn, payload)
+            payload = make_request(conn, size, args.api_prefix)
+            cold, n1, hits1 = measure(conn, payload, args.api_prefix)
+            warm, n2, hits2 = measure(conn, payload, args.api_prefix)
             if (n1, n2, hits1, hits2) != (size, size, 0, size - 128):
                 raise RuntimeError(
                     f"expected {size} tokens and 0/{size - 128} cached, got {n1}/{n2} and {hits1}/{hits2}"

@@ -9,6 +9,11 @@ import time
 import urllib.request
 import zlib
 
+if __package__:
+    from .endpoints import endpoint
+else:
+    from endpoints import endpoint
+
 MODEL = "qwen3.6"
 LETTER = "Reply with a single letter. What is the capital of France? A Madrid, B Paris, C Rome, D Tokyo."
 
@@ -42,7 +47,7 @@ def request(content, count, stream=False, fixed=False, **options):
     if stream:
         body["stream_options"] = {"include_usage": True}
     req = urllib.request.Request(
-        url + "/v1/chat/completions",
+        url + endpoint("/v1/chat/completions"),
         json.dumps(body).encode(),
         headers={"Content-Type": "application/json"},
     )
@@ -115,4 +120,4 @@ if __name__ == "__main__":
         )
         text = colors["text"].lower()
         assert 0 <= text.find("red") < text.find("blue")
-    print(urllib.request.urlopen(url + "/metrics").read().decode())
+    print(urllib.request.urlopen(url + endpoint("/metrics")).read().decode())

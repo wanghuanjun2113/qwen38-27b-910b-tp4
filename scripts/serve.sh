@@ -12,7 +12,7 @@ model=/model
 source /scripts/prepare_weights.sh
 printf '%s\n' "$MODEL_DIR" >/data/config/.model-dir.tmp
 mv -f /data/config/.model-dir.tmp /data/config/model-dir
-args=(--model "$model" --cache "$cache" --port "$PORT" --pages "$PAGES"
+args=(--model "$model" --cache "$cache" --port "$PORT" --api-prefix "$API_PREFIX" --pages "$PAGES"
       --width "$WIDTH" --chunk "$CHUNK" --prefix-checkpoints "$PREFIX_CHECKPOINTS"
       --dram-mib "$DRAM_MIB" --ssd-mib "$SSD_MIB"
       --write-timeout "$WRITE_TIMEOUT" --max-pending-chunks "$MAX_PENDING_CHUNKS"
@@ -27,5 +27,5 @@ fi
 if [[ $SINGLE_TENANT == 1 ]];then args+=(--single-tenant);fi
 if [[ -n ${TENANT_KEYS:-} ]];then args+=(--tenant-keys "$TENANT_KEYS");fi
 if [[ -n ${MEDIA_ROOT:-} ]];then args+=(--media-root "$MEDIA_ROOT");fi
-echo "QwenInfer $(cat VERSION) · http://127.0.0.1:$PORT · API 模型名 qwen3.6"
+echo "QwenInfer $(cat VERSION) · http://127.0.0.1:$PORT${API_PREFIX:-/v1} · API 模型名 qwen3.6"
 exec python3 -Bu -m qweninfer "${args[@]}"

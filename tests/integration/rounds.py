@@ -1,17 +1,23 @@
 """Real SDK round trip, without an intervening user prompt after tool responses."""
 import json
 import openai
-from live_tools import WEATHER, CLOCK, named
 from urllib.request import Request, urlopen
+
+if __package__:
+    from .endpoints import endpoint
+    from .live_tools import WEATHER, CLOCK, named
+else:
+    from endpoints import endpoint
+    from live_tools import WEATHER, CLOCK, named
 
 base="http://127.0.0.1:19094"
 def metrics():
-    with urlopen(base+"/metrics") as resp:
+    with urlopen(base + endpoint("/metrics")) as resp:
         return {k:float(v) for k,v in (line.split() for line in resp.read().decode().splitlines()
                if line.startswith(("vllm:spec_decode_num_", "engine:replayed_positions")))}
 
 def run():
-    sdk=openai.OpenAI(api_key="local-probe",base_url=base+"/v1",timeout=120,max_retries=0)
+    sdk=openai.OpenAI(api_key="local-probe",base_url=base + endpoint("/v1"),timeout=120,max_retries=0)
     cases=[]
     failures=[]
     keys=set()

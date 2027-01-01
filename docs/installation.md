@@ -20,13 +20,13 @@ export QWENINFER_HOME=/data/qweninfer
 
 ### 离线包安装
 
-将 `QwenInfer-910B4-thinking.tar.gz` 和同名 `.sha256` 文件放在一起。归档含源码和经校验的 ABI 57 算子包。目标机需预先加载 [固定镜像](../docker/IMAGE)，并准备匹配的驱动和 W8A8 权重。使用新的安装目录保留旧版本，首次启动根据提示输入权重绝对路径。
+将 `QwenInfer-910B4-api-prefix.tar.gz` 和同名 `.sha256` 文件放在一起。归档含源码和经校验的 ABI 57 算子包。目标机需预先加载 [固定镜像](../docker/IMAGE)，并准备匹配的驱动和 W8A8 权重。使用新的安装目录保留旧版本，首次启动根据提示输入权重绝对路径。
 
 ```bash
-sha256sum -c QwenInfer-910B4-thinking.tar.gz.sha256
-tar -xzf QwenInfer-910B4-thinking.tar.gz
+sha256sum -c QwenInfer-910B4-api-prefix.tar.gz.sha256
+tar -xzf QwenInfer-910B4-api-prefix.tar.gz
 cd QwenInfer
-export QWENINFER_HOME="$HOME/.local/share/qweninfer-thinking"
+export QWENINFER_HOME="$HOME/.local/share/qweninfer-api-prefix"
 ./install.sh --offline ./dist
 ./start.sh
 ```
@@ -52,6 +52,7 @@ export QWENINFER_HOME="$HOME/.local/share/qweninfer-thinking"
 |---|---|---|
 | `--devices` | `DEVICES` | `4,5,6,7`，支持 `0,1,2,3` |
 | `--port` | `PORT` | 19094 |
+| `--api-prefix` | `API_PREFIX` | `/rest/netrsn/v1/netrsn-qwenlarge`，空串恢复[旧版路径](../README.md#接口前缀) |
 | `--pages` | `PAGES` | 6849 页，每页 128 tokens |
 | `--width` | `WIDTH` | 32，最大投机验证宽度。设为 1 使用逐词解码 |
 | `--chunk` | `CHUNK` | 18432，预填充每步上限 |
@@ -62,6 +63,8 @@ export QWENINFER_HOME="$HOME/.local/share/qweninfer-thinking"
 | `--eager` | `EAGER` | 0，默认启用图回放和预热。显式加此选项会关闭图回放 |
 | `--enable-thinking` / `--no-enable-thinking` | `ENABLE_THINKING` | `0`，默认关闭。设为 `1` 时开启，显式请求可覆盖 |
 | `--single-tenant` / `--no-single-tenant` | `SINGLE_TENANT` | `auto`，未提供租户密钥时开启单租户 |
+
+接口前缀按命令行、环境变量、内置默认值的顺序生效。升级时同步更新客户端、负载均衡器、就绪检查和监控。可先用 `./start.sh --api-prefix ''` 保持原路径。直接运行 `python3 -m qweninfer` 时只有显式传 `--api-prefix` 才会启用统一前缀。
 
 宿主机的思考开关按请求顶层 `enable_thinking`、其他请求控制、启动命令行、环境变量、内置默认值的顺序生效。直接使用 `python3 -m qweninfer` 时请传命令行开关。改服务默认值需重启，修改单条请求无需重启。详见[思考请求规则](reasoning.md#是否生成思考)。
 
@@ -78,7 +81,7 @@ export DEVICES=0,1,2,3 PORT=19090
 同一台主机另开终端，待服务就绪后执行以下命令。测速示例及说明见[前缀缓存测试](../benchmarks/README.md#前缀缓存测试)。
 
 ```bash
-curl -fsS http://127.0.0.1:19090/metrics | grep -E 'cache_config_info|prefix_capacity|prefix_frames_bytes'
+curl -fsS http://127.0.0.1:19090/rest/netrsn/v1/netrsn-qwenlarge/metrics | grep -E 'cache_config_info|prefix_capacity|prefix_frames_bytes'
 python3 benchmarks/prefix_ttft.py --port 19090
 ```
 

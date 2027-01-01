@@ -54,7 +54,7 @@ def main(stream, serial):
         }
     ]
     with OpenAI(
-        base_url="http://127.0.0.1:19094/v1",
+        base_url=os.getenv("OPENAI_BASE_URL", "http://127.0.0.1:19094/rest/netrsn/v1/netrsn-qwenlarge"),
         api_key=os.environ.get("OPENAI_API_KEY", "local"),
         max_retries=0,
     ) as client:

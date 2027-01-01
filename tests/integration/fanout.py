@@ -6,17 +6,22 @@ import json
 import time
 from urllib.request import Request, urlopen
 
+if __package__:
+    from .endpoints import endpoint
+else:
+    from endpoints import endpoint
+
 
 def post(path, body):
     r = Request(
-        url + path, json.dumps(body).encode(), {"Content-Type": "application/json"}
+        url + endpoint(path), json.dumps(body).encode(), {"Content-Type": "application/json"}
     )
     with urlopen(r, timeout=160) as f:
         return json.load(f)
 
 
 def counters():
-    with urlopen(url + "/metrics", timeout=5) as f:
+    with urlopen(url + endpoint("/metrics"), timeout=5) as f:
         lines = f.read().decode().splitlines()
     return {
         k: float(v)

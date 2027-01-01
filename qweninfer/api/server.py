@@ -4,6 +4,7 @@ import os
 import signal
 import time
 import uuid
+from functools import partial
 
 from aiohttp import web
 from jinja2 import TemplateError
@@ -22,6 +23,7 @@ from qweninfer.engine.scheduler import (
 )
 from qweninfer.models.qwen38.frontend import Frontend
 
+from .paths import api_path, normalize_prefix
 from .protocol import (
     ByteTokens,
     TextStream,
@@ -387,7 +389,7 @@ class Service:
             self.expired += 1
             terminate(r, "timeout")
 
-    async def generate(self, req):
+    async def generate(self, route, req):
         tenant = self.keys.get(req.headers.get("Authorization", ""))
         if self.keys and not tenant:
             return failure(401, "invalid tenant credentials", "unauthorized")
@@ -399,7 +401,7 @@ class Service:
         io = ClientIO(req, self.write_timeout)
         self.inflight += 1
         try:
-            result = await self.request(req, tenant, io)
+            result = await self.request(req, tenant, io, route)
             if not result.prepared:
                 await io.send(result.prepare(req))
             await io.send(result.write_eof())
@@ -468,7 +470,7 @@ class Service:
         work.add_done_callback(done)
         return await asyncio.shield(work)
 
-    async def request(self, req, tenant, io):
+    async def request(self, req, tenant, io, route):
         try:
             try:
                 body = await asyncio.wait_for(req.json(), timeout=self.queue_timeout)
@@ -482,12 +484,12 @@ class Service:
             ignored = remove_unknown_fields(body)
             if ignored:
                 await self.bounded_work(log_unsupported, req.path, ignored)
-            stop, lp, sampling = validate(body, req.path, MODEL)
+            stop, lp, sampling = validate(body, route, MODEL)
             body = chat_options(body)
             ids, media, policy, compiled, thinking = await self.bounded_work(
                 self.prepare, body
             )
-            if req.path == "/tokenize":
+            if route == "/tokenize":
                 check_ids(ids)
                 return web.json_response(
                     dict(tokens=ids, count=len(ids), max_model_len=CONTEXT)
@@ -708,16 +710,23 @@ class Service:
 
     def app(self):
         app = web.Application(client_max_size=64 << 20)
+        prefix = normalize_prefix(getattr(self.args, "api_prefix", ""))
+        path = partial(api_path, prefix)
+
+        def generation(route):
+            # Bind the protocol identity once. Only logs need the external URL.
+            return web.post(path(route), partial(self.generate, route))
+
         app.add_routes(
             [
-                web.get("/health", self.health),
-                web.get("/live", self.live),
-                web.get("/v1/models", self.models),
-                web.get("/metrics", self.metrics),
-                web.post("/reset_prefix_cache", self.reset_prefix_cache),
-                web.post("/tokenize", self.generate),
-                web.post("/v1/chat/completions", self.generate),
-                web.post("/v1/completions", self.generate),
+                web.get(path("/health"), self.health),
+                web.get(path("/live"), self.live),
+                web.get(path("/v1/models"), self.models),
+                web.get(path("/metrics"), self.metrics),
+                web.post(path("/reset_prefix_cache"), self.reset_prefix_cache),
+                generation("/tokenize"),
+                generation("/v1/chat/completions"),
+                generation("/v1/completions"),
             ]
         )
         return app

@@ -7,12 +7,17 @@ import socket
 import time
 import urllib.request
 
+if __package__:
+    from .endpoints import endpoint
+else:
+    from endpoints import endpoint
+
 
 def post_bytes(body):
     data = json.dumps({"model": "qwen3.6", **body}).encode()
     return (
-        b"POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1\r\n"
-        b"Content-Type: application/json\r\nContent-Length: "
+        f"POST {endpoint('/v1/chat/completions')} HTTP/1.1\r\nHost: 127.0.0.1\r\n".encode()
+        + b"Content-Type: application/json\r\nContent-Length: "
         + str(len(data)).encode()
         + b"\r\n\r\n"
         + data
@@ -23,7 +28,7 @@ def main(port, slow):
     base = f"http://127.0.0.1:{port}"
 
     def metrics():
-        with urllib.request.urlopen(base + "/metrics", timeout=10) as res:
+        with urllib.request.urlopen(base + endpoint("/metrics"), timeout=10) as res:
             return {
                 k: float(v)
                 for k, v in (
@@ -59,7 +64,7 @@ def main(port, slow):
         )
         with urllib.request.urlopen(
             urllib.request.Request(
-                base + "/v1/chat/completions",
+                base + endpoint("/v1/chat/completions"),
                 data=json.dumps(body).encode(),
                 headers={"Content-Type": "application/json"},
             ),

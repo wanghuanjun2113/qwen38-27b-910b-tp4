@@ -8,6 +8,7 @@ import openai
 from jsonschema import Draft202012Validator
 
 if __package__:
+    from .endpoints import endpoint
     from .reasoning_live import (
         PARALLEL,
         PROMPT,
@@ -19,6 +20,7 @@ if __package__:
         validate,
     )
 else:
+    from endpoints import endpoint
     from reasoning_live import (
         PARALLEL,
         PROMPT,
@@ -235,7 +237,7 @@ async def run(port, width):
     slots = asyncio.Semaphore(8)
     rows = []
     async with openai.AsyncOpenAI(
-        base_url=f"http://127.0.0.1:{port}/v1",
+        base_url=f"http://127.0.0.1:{port}{endpoint('/v1')}",
         api_key="local",
         max_retries=0,
         timeout=120,

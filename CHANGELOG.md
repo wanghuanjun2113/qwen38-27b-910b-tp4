@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- `./start.sh` 默认把 8 个 HTTP 接口统一到 `/rest/netrsn/v1/netrsn-qwenlarge`。`--api-prefix` 可覆盖地址前缀，空串恢复旧路径。升级时请同步修改客户端、健康探针与指标采集地址。见[迁移对照表](README.md#接口前缀)。
+
 - 增加与 `messages` 同级的 `enable_thinking`，显式布尔值优先于模板开关和推理强度。未知请求参数记录到[轮转错误日志](docs/api.md#未知参数与日志)后忽略，每份 100 MiB，最多 3 份。已知参数校验保持有效。
 
 - 聊天默认关闭思考。`./start.sh` 和 `python3 -m qweninfer` 新增 `--enable-thinking` 与 `--no-enable-thinking`。显式请求优先，普通聊天、工具、JSON 约束与 `/tokenize` 共用同一模板选择。旧客户端如需保留普通对话的思考行为，请见[升级说明](README.md#思考开关)。

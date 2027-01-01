@@ -2,9 +2,11 @@
 
 面向 **Qwen3.8-27B W8A8 和昇腾 910B4 TP4** 的推理框架。采用动态 INT8 权重和 BF16 KV，提供 OpenAI 风格的 Chat Completions 与文本补全接口。支持投机解码、HBM / DRAM / SSD 三级前缀缓存、Top-K / Top-P / Temperature、采样惩罚、JSON Schema 约束、思考预算、图文输入和工具调用。
 
-[特性列表](#特性列表) · [性能对比](#与-vllm-ascend-的性能对比) · [环境与依赖](#环境与依赖) · [安装与配置](docs/installation.md) · [KV 缓存池](docs/kv_pool.md) · [架构](docs/architecture.md) · [API](docs/api.md) · [思考开关](#思考开关) · [生成控制](docs/generation.md) · [推理解析](docs/reasoning.md) · [工具调用](docs/tool_calling.md) · [算子](operators/README.md) · [测试与性能](docs/performance.md) · [更新记录](CHANGELOG.md)
+[特性列表](#特性列表) · [性能对比](#与-vllm-ascend-的性能对比) · [环境与依赖](#环境与依赖) · [安装与配置](docs/installation.md) · [KV 缓存池](docs/kv_pool.md) · [架构](docs/architecture.md) · [接口前缀](#接口前缀) · [API](docs/api.md) · [思考开关](#思考开关) · [生成控制](docs/generation.md) · [推理解析](docs/reasoning.md) · [工具调用](docs/tool_calling.md) · [算子](operators/README.md) · [测试与性能](docs/performance.md) · [更新记录](CHANGELOG.md)
 
 ## 快速开始
+
+**升级提示**　`./start.sh` 现在将全部 8 个接口挂在 `/rest/netrsn/v1/netrsn-qwenlarge` 下。客户端、健康探针和监控需一起切换。迁移期间可用 `./start.sh --api-prefix ''` 恢复旧路径。[查看路径对照](#接口前缀)。
 
 **聊天默认关闭思考。** 单次请求可在 `messages` 同级传 `"enable_thinking":true` 开启，也可以用 `./start.sh --enable-thinking` 改变服务默认值。详见[思考开关](#思考开关)。
 
@@ -26,13 +28,47 @@ cd qwen38-27b-910b-tp4
 在另一个终端检查服务并发出首个请求。API 别名沿用 `qwen3.6`。
 
 ```bash
-curl -fsS http://127.0.0.1:19094/health
-curl -fsS http://127.0.0.1:19094/v1/chat/completions \
+curl -fsS http://127.0.0.1:19094/rest/netrsn/v1/netrsn-qwenlarge/health
+curl -fsS http://127.0.0.1:19094/rest/netrsn/v1/netrsn-qwenlarge/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"model":"qwen3.6","messages":[{"role":"user","content":"你好"}],"max_tokens":128}'
 ```
 
 服务只监听回环地址。在独立测试机可运行 `python3 benchmarks/prefix_ttft.py` 核对 2K 和 8K 两次请求的首字时延和命中量。[复现步骤](docs/installation.md#复现推理配置)包含 0–3 卡示例。停止当前实例请在仓库根目录使用相同的 `QWENINFER_HOME` 执行 `./stop.sh`。
+
+## 接口前缀
+
+`./start.sh` 默认等价于 `./start.sh --api-prefix /rest/netrsn/v1/netrsn-qwenlarge`。前缀替换原来的 `/v1`，也会加到分词、健康、指标和缓存重置接口上。每个实例只注册一套路由。切换前缀需要重启，模型名仍为 `qwen3.6`。
+
+| 方法 | 旧路径 | 新的默认路径 |
+|---|---|---|
+| POST | `/v1/chat/completions` | `/rest/netrsn/v1/netrsn-qwenlarge/chat/completions` |
+| POST | `/v1/completions` | `/rest/netrsn/v1/netrsn-qwenlarge/completions` |
+| GET | `/v1/models` | `/rest/netrsn/v1/netrsn-qwenlarge/models` |
+| POST | `/tokenize` | `/rest/netrsn/v1/netrsn-qwenlarge/tokenize` |
+| GET | `/health` | `/rest/netrsn/v1/netrsn-qwenlarge/health` |
+| GET | `/live` | `/rest/netrsn/v1/netrsn-qwenlarge/live` |
+| GET | `/metrics` | `/rest/netrsn/v1/netrsn-qwenlarge/metrics` |
+| POST | `/reset_prefix_cache` | `/rest/netrsn/v1/netrsn-qwenlarge/reset_prefix_cache` |
+
+按部署需要选择一种启动方式。
+
+```bash
+./start.sh                                 # 默认使用 NetRSN 路径
+./start.sh --api-prefix /team/qwen/         # 例如 /team/qwen/health
+./start.sh --api-prefix ''                  # 恢复上表全部旧路径
+```
+
+命令行优先于环境变量 `API_PREFIX`。非空前缀要以 `/` 开头，末尾的斜杠自动去掉。直接使用 `python3 -m qweninfer` 且省略 `--api-prefix` 时保留旧路径。使用旧路径时 OpenAI SDK 的 `base_url` 以 `/v1` 结尾，新路径直接使用完整前缀。
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://127.0.0.1:19094/rest/netrsn/v1/netrsn-qwenlarge", api_key="local")
+print(client.models.list().data[0].id)
+```
+
+[SDK 示例](examples/chat.py)可通过 `OPENAI_BASE_URL` 改地址。[测速脚本](benchmarks/README.md)支持 `--api-prefix`。业务网关只需开放所需的业务路由，缓存重置和监控应限运维访问。详见[路由规则](docs/api.md#八个路由)。
 
 ## 思考开关
 
@@ -47,7 +83,7 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 默认服务上，只让一条请求思考并将思考与正文分开返回。
 
 ```bash
-curl -fsS http://127.0.0.1:19094/v1/chat/completions \
+curl -fsS http://127.0.0.1:19094/rest/netrsn/v1/netrsn-qwenlarge/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"model":"qwen3.6","messages":[{"role":"user","content":"计算 17+25，只回复数字。"}],"enable_thinking":true,"thinking_token_budget":64,"include_reasoning":true,"max_completion_tokens":128}'
 ```
@@ -55,7 +91,7 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 - 顶层 `enable_thinking` 是自定义布尔参数，优先级最高。使用 OpenAI Python SDK 时可传 `extra_body={"enable_thinking": True}`。流式与非流式均支持。
 - 仍支持 `chat_template_kwargs.enable_thinking` 和 `reasoning_effort`。省略顶层开关时，`"reasoning_effort":"none"` 关闭思考，`"reasoning_effort":"low"` 等正向强度开启思考，原有冲突检查继续生效。详见[请求优先顺序](docs/reasoning.md#是否生成思考)。
 - 只设置 `thinking_token_budget`、`enable_reasoning_parser` 或 `include_reasoning` 不会开启思考。已有思考时，`include_reasoning=false` 只隐藏输出，仍会消耗生成预算。
-- `/tokenize` 和聊天使用相同模板，`/v1/completions` 的文本补全不受影响。宿主机可设置 `ENABLE_THINKING=1`，命令行开关优先于环境变量。升级后如要保持旧版普通对话的默认思考，请用 `--enable-thinking`，并按需对工具或 JSON 请求显式关闭。
+- 分词接口和聊天使用相同模板，文本补全不受影响。宿主机可设置 `ENABLE_THINKING=1`，命令行开关优先于环境变量。升级后如要保持旧版普通对话的默认思考，请用 `--enable-thinking`，并按需对工具或 JSON 请求显式关闭。
 
 ## 未知参数与日志
 
@@ -104,11 +140,12 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 | | [单图与多图输入](docs/api.md#直接调用) | ![支持][yes] | 支持图片数据 URI 和授权目录下的本地图片，不抓取远程图片 |
 | | 音频与视频输入 | ![暂不支持][no] | 当前多模态入口仅接收静态图片 |
 | [服务](docs/api.md) | 聊天与文本补全 | ![支持][yes] | Chat Completions 与 Completions 均支持 JSON、SSE 和用量统计 |
-| | 批量提示词请求 | ![暂不支持][no] | `/v1/completions` 每次接收一条文本或一维 token ID 列表 |
+| | 批量提示词请求 | ![暂不支持][no] | 文本补全每次接收一条文本或一维 token ID 列表 |
 | | Responses API | ![暂不支持][no] | 未提供 `/v1/responses` |
 | | 向量嵌入与重排 | ![暂不支持][no] | 未提供 `/v1/embeddings` 或 `/rerank` |
 | | 断连取消与慢客户端保护 | ![支持][yes] | 取消断开的请求，限制输出积压与写入等待时间 |
-| | 健康检查与运行指标 | ![支持][yes] | `/health`、`/live`、`/metrics` |
+| | 统一接口前缀 | ![支持][yes] | [全部 8 个接口](#接口前缀)，支持自定义及旧路径模式 |
+| | 健康检查与运行指标 | ![支持][yes] | 当前前缀下的 `/health`、`/live`、`/metrics` |
 
 特性选取参考 vLLM 的[功能矩阵](https://docs.vllm.ai/en/latest/features/#compatibility-matrix)、[在线服务](https://docs.vllm.ai/en/latest/serving/online_serving/)、[投机解码](https://docs.vllm.ai/en/latest/features/speculative_decoding/)和[结构化输出](https://docs.vllm.ai/en/latest/features/structured_outputs/)。[调度器](qweninfer/engine/scheduler.py)、[请求校验](qweninfer/api/protocol.py)和[服务路由](qweninfer/api/server.py)可用于核对本项目的支持范围。
 

@@ -11,7 +11,7 @@ class Answer(BaseModel):
 
 
 with OpenAI(
-    base_url=os.getenv("OPENAI_BASE_URL", "http://127.0.0.1:19094/v1"),
+    base_url=os.getenv("OPENAI_BASE_URL", "http://127.0.0.1:19094/rest/netrsn/v1/netrsn-qwenlarge"),
     api_key=os.getenv("OPENAI_API_KEY", "local"),
 ) as client:
     result = client.chat.completions.parse(

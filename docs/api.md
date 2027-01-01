@@ -4,15 +4,19 @@
 
 ## 八个路由
 
-| 方法 | 路径 | 输入和结果 |
+下表及本页接口名为相对路径。使用 `./start.sh` 时将其接到 `/rest/netrsn/v1/netrsn-qwenlarge` 或自定义的 `--api-prefix` 后。`/v1` 如果已在前缀中，无需再加一次。每个接口只有一个有效路径，未注册路径返回 404。可查阅[新旧完整路径](../README.md#接口前缀)。
+
+[路径处理](../qweninfer/api/paths.py)要求非空前缀以 `/` 开始，至少包含一个路径段。段内允许英文字母、数字及 `. _ ~ -`，禁止单独的 `.`、`..`、中间空段、百分号、查询串和片段。自动去除尾部斜杠。`./start.sh --api-prefix ''` 使用旧路径，聊天、补全和模型列表以 `/v1` 开头，其余五个接口从根路径访问。直接运行 `python3 -m qweninfer` 默认使用旧路径，可显式传 `--api-prefix`。请求日志记录实际路径，不记录查询串。
+
+| 方法 | 前缀后的路径 | 输入和结果 |
 |---|---|---|
 | GET | `/live` | 进程及驱动任务存活为 200，驱动不可用为 503 |
 | GET | `/health` | 200 就绪，503 未就绪。含 ready、reason、busy_seconds、模型、前向库 revision、策略 policy、累计步数 steps、热更状态 updating 与 last_update |
-| GET | `/v1/models` | 单个模型的 ID 和最大总长度 131072 |
+| GET | `/models` | 单个模型的 ID 和最大总长度 131072 |
 | GET | `/metrics` | 文本指标，含 KV 页数、活动比例、等待数、前缀命中、投机接受、回放、内存分配 |
 | POST | `/tokenize` | 输入 messages 或 prompt，返回 tokens、count、max_model_len。模板和图像占位均计入 |
-| POST | `/v1/chat/completions` | messages，非流式读取 choices[0].message.content，流式读取 delta.content |
-| POST | `/v1/completions` | 一条 prompt 字符串或一维 token ID 数组，读取 choices[0].text。字符串按原文分词，ID 直接送入引擎 |
+| POST | `/chat/completions` | messages，非流式读取 choices[0].message.content，流式读取 delta.content |
+| POST | `/completions` | 一条 prompt 字符串或一维 token ID 数组，读取 choices[0].text。字符串按原文分词，ID 直接送入引擎 |
 | POST | `/reset_prefix_cache` | 多租户模式返回 403。其他模式空闲时返回 {"ok":true}。有活动、排队、热更请求时返回 HTTP 409。清空 HBM、DRAM 和 SSD，保留累计计数。空闲时会等待在途换出 |
 
 字段必须符合 JSON 类型，不能将字符串当作布尔值。top_k 和 top_p 各自的两种拼写只能传一种。两个生成路由均支持流式和非流式采样。使用 [采样示例](#直接调用) 复现。未提供 temperature 时使用贪心解码。
@@ -22,15 +26,15 @@
 以下示例用于匿名或可信单租户部署。多租户模式在分词和生成请求中增加 Authorization 头，值为 Bearer、一个空格及本租户的密钥。密钥从私密配置读取，不随包提供。缺失或错误返回 401。管理端点只应暴露给运维方。
 
 ```bash
-url=http://127.0.0.1:19094
+url=http://127.0.0.1:19094/rest/netrsn/v1/netrsn-qwenlarge
 curl -fsS "$url/health"
-curl -fsS "$url/v1/models"
+curl -fsS "$url/models"
 curl -fsS "$url/metrics" | grep -E 'cache_config|cache_usage|num_requests|prefix_cache|kv_pool|replayed_positions'
 curl -fsS "$url/tokenize" -H 'Content-Type: application/json' \
   -d '{"messages":[{"role":"user","content":"你好"}],"chat_template_kwargs":{"enable_thinking":false}}'
-curl -fsS "$url/v1/completions" -H 'Content-Type: application/json' \
+curl -fsS "$url/completions" -H 'Content-Type: application/json' \
   -d '{"prompt":"The capital of France is","max_tokens":1,"logprobs":true,"top_logprobs":5}'
-curl -fsSN "$url/v1/chat/completions" -H 'Content-Type: application/json' \
+curl -fsSN "$url/chat/completions" -H 'Content-Type: application/json' \
   -d '{"model":"qwen3.6","messages":[{"role":"user","content":"解释前缀缓存"}],"temperature":0,"max_tokens":128,"stream":true,"stream_options":{"include_usage":true},"chat_template_kwargs":{"enable_thinking":false}}'
 ```
 
@@ -39,7 +43,7 @@ SSE 响应以 `data: [DONE]` 结束。一次推送可能包含多个已验证 to
 **本地图片**。宿主机启动前设置 `export MEDIA_ROOT=/data/images`，把 PNG 放在该目录并将其以相同绝对路径只读挂载。容器内直接启动也要传入同名环境变量。
 
 ```bash
-curl -fsS http://127.0.0.1:19094/v1/chat/completions \
+curl -fsS http://127.0.0.1:19094/rest/netrsn/v1/netrsn-qwenlarge/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":"file:///data/images/demo.png"}},{"type":"text","text":"描述图片"}]}],"temperature":0,"max_tokens":128,"chat_template_kwargs":{"enable_thinking":false}}'
 ```
@@ -49,7 +53,7 @@ curl -fsS http://127.0.0.1:19094/v1/chat/completions \
 **重置**只在隔离实例或明确可清空时执行，影响实例中所有缓存作用域。
 
 ```bash
-curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
+curl -fsS -X POST http://127.0.0.1:19094/rest/netrsn/v1/netrsn-qwenlarge/reset_prefix_cache
 ```
 
 ## 请求字段
@@ -86,7 +90,7 @@ curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
 
 ## 未知参数与日志
 
-`/v1/chat/completions`、`/v1/completions` 和 `/tokenize` 会在鉴权和准入后忽略未知请求参数。`repetition_penalty`、`logit_bias` 和 `stop_token_ids` 等暂不生效。服务会先移除未知字段，再检查已知字段。例如 `"n":2`、非法的 `reasoning_effort`、缺少必填结构或已知选项互斥仍会使该请求返回 HTTP 400，进程继续服务。
+`/chat/completions`、`/completions` 和 `/tokenize` 会在鉴权和准入后忽略未知请求参数。`repetition_penalty`、`logit_bias` 和 `stop_token_ids` 等暂不生效。服务会先移除未知字段，再检查已知字段。例如 `"n":2`、非法的 `reasoning_effort`、缺少必填结构或已知选项互斥仍会使该请求返回 HTTP 400，进程继续服务。
 
 [参数过滤](../qweninfer/api/protocol.py)覆盖请求顶层、`chat_template_kwargs`、`stream_options`、结构化输出选项及工具定义和选择的选项。不会把消息正文、JSON Schema 内的属性名或工具调用实参当作 API 选项过滤。`chat_template_kwargs` 识别 `enable_thinking`、`preserve_thinking`、`add_vision_id` 和 `reasoning_effort`。
 
@@ -97,7 +101,7 @@ curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
 
 ## 工具调用
 
-仅限聊天接口。工具定义、选择和历史在 /tokenize 与 /v1/chat/completions 使用同一份处理逻辑。普通文本补全 /v1/completions 不接受工具选项。
+仅限聊天接口。工具定义、选择和历史在 /tokenize 与 /chat/completions 使用同一份处理逻辑。普通文本补全 /completions 不接受工具选项。
 
 | 请求选项 | 支持范围 |
 |---|---|
@@ -131,6 +135,7 @@ curl -fsS -X POST http://127.0.0.1:19094/reset_prefix_cache
 
 宿主机脚本的参数和环境变量见[启动配置](installation.md#复现推理配置)。以下是容器内直接启动 Python 模块时的参数，完整列表可执行 `python3 -m qweninfer --help`。
 
+- `--api-prefix PATH` 配置[全部路由](#八个路由)，单个实例只接受当前这一组路径。
 - `--enable-thinking` / `--no-enable-thinking` 控制聊天服务的默认思考模式。默认关闭，显式请求优先。
 - `--model`、`--cache`、`--plan` 分别指定权重、专属缓存和执行计划。
 - `--dram-mib auto|N` 默认 `auto`，`--ssd-mib auto|N` 默认 `0`。容量为 TP4 合计，0 禁用对应层。单独传 `--ssd-dir` 不会开启 SSD。`usage.prompt_tokens_details.cached_tokens` 汇总真正跳过的前缀，不区分来源。分层命中、容量和未完成换出见 [KV 缓存池指标](kv_pool.md#指标)。
